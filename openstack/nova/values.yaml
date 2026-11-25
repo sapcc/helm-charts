@@ -1349,6 +1349,7 @@ nanny:
   default:
     enabled: true
     add_cell0_conf: false
+    add_keystoneauth_conf: false
     resources:
       requests:
         memory: "500Mi"
@@ -1370,6 +1371,12 @@ nanny:
     older_than: 3
     max_rows: 1000
     add_cell0_conf: true
+  # Remove orphan allocations but keep migrations Nova considers in progress.
+  placement_audit:
+    enabled: true
+    # three-hourly at 10 minutes past the hour
+    schedule: "10 */3 * * *"
+    add_keystoneauth_conf: true
   # Delete db rows soft-deleted before more than older_than days from shadow
   # tables.
   db_purge:
