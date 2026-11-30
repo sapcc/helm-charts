@@ -617,6 +617,24 @@ mysql_metrics:
         GROUP BY id_mapping.public_id
       values:
         - "user_count"
+    - name: openstack_local_user_last_active_at
+      help: Local user list based on last_active_at
+      labels:
+        - "user_id"
+        - "created_at"
+        - "last_active_at"
+        - "user_name"
+      query: |
+        SELECT
+          1 as user_count,
+          user.id as user_id,
+          user.created_at as created_at,
+          COALESCE(user.last_active_at, "No last_active_at timestamp") as last_active_at,
+          lu.name as user_name
+        FROM user
+        JOIN local_user AS lu ON lu.user_id = user.id
+      values:
+        - "user_count"
 rbac:
   enabled: true
 
