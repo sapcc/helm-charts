@@ -44,4 +44,5 @@ for i in $USER_NAME; do
 done
 
 echo "All users hashed successfully, uploading security config..."
+export JAVA_OPTS="-Dopensearch.security.ssl.http.clientauth_mode=OPTIONAL -Dsun.net.client.defaultReadTimeout=120000 -Dsun.net.client.defaultConnectTimeout=120000"
 $OPENSEARCH_BASE/plugins/opensearch-security/tools/securityadmin.sh -icl -key $OPENSEARCH_BASE/config/certs/admin/tls.key -cert  $OPENSEARCH_BASE/config/certs/admin/tls.crt -cacert $OPENSEARCH_BASE/config/certs/rest/ca.crt -cd $OPENSEARCH_BASE/config/security/ -h opensearch-logs-client.{{ .Values.global.clusterType}}.{{ .Values.global.region }}.{{ .Values.global.tld }} -timeout 120 --accept-red-cluster
