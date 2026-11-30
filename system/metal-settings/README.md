@@ -159,6 +159,7 @@ flowchart LR
         RT["rollouts.types rule<br/>include.servers, exclude.servers"]
         WS["workflow step<br/>setMetadataName and overrides"]
         CC["clusterConfig<br/>managedNamespace, configMapName,<br/>syslogServer, hpeLicenseSecretName, hpeLicenseKey"]
+        FNS["features.firmware.namespace"]
     end
 
     subgraph spec["Fields on a rendered resource"]
@@ -197,7 +198,7 @@ flowchart LR
     FR -->|"address, shareType defaults"| DR
     PS --> SET
     PF --> DR
-    CC --> NS
+    FNS --> NS
     CC --> CM
     CC --> SEC
 ```
@@ -474,7 +475,7 @@ apiVersion: system.metal.ironcore.dev/v1alpha1  # crdVersionControl.apiVersions.
 kind: FirmwareUpdateSet
 metadata:
   name: dell-poweredge-r7615-cc-kvm-compute
-  namespace: metal-servers                       # clusterConfig.managedNamespace
+  namespace: metal-servers                       # crdVersionControl.features.firmware.namespace
 spec:
   serverSelector:
     matchLabels:
@@ -564,6 +565,7 @@ crdVersionControl:
 
     firmware:
       enabled: false                   # Disabled by default - Dell repository-based updates only
+      namespace: "metal-servers"       # -> FirmwareUpdateSet metadata.namespace (independent of clusterConfig.managedNamespace)
       serverMaintenancePolicy: OwnerApproval   # -> firmwareUpdateTemplate.serverMaintenancePolicy (always wins, same as every other kind)
       retryPolicy:
         maxAttempts: 5
