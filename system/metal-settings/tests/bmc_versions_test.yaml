@@ -338,3 +338,158 @@ tests:
     asserts:
       - hasDocuments:
           count: 26
+
+  #############################################################################
+  # SERVER FILTERS ACROSS CLUSTER TYPES - BMCVersionSet renders once per model (no cluster-type
+  # selector), so server carve-outs declared under different cluster types are merged.
+  #############################################################################
+
+  - it: should merge exclude/include servers declared under different cluster types
+    set:
+      parameters.lenovo.thinksystem-sr850-v3.bmc.versions.v820: {version: "8.20", imagePath: /fw-820.uxz}
+      workflowV820:
+        bmcVersionV820: {order: 7, kind: BMCVersionSet, versionKey: bmc.versions.v820, setMetadataName: lenovo-v820}
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflowV820 | toYaml }}"
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3, poweredge-r660], resources: [BMCVersionSet], servers: [nodeB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeB] } }
+            workflow: "{{ .Values.workflowV820 | toYaml }}"
+    asserts:
+      - equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [nodeA, nodeB]}
+        documentSelector:
+          path: metadata.name
+          value: lenovo-thinksystem-sr850-v3
+      - equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [nodeA, nodeB]}
+        documentSelector:
+          path: metadata.name
+          value: lenovo-v820
+      - notExists:
+          path: spec.bmcSelector.matchExpressions
+        documentSelector:
+          path: metadata.name
+          value: lenovo-thinksystem-sr850p
+
+  - it: should still fail when version steps differ in more than their server filters
+    set:
+      parameters.lenovo.thinksystem-sr850-v3.bmc.versions.v820: {version: "8.20", imagePath: /fw-820.uxz}
+      parameters.lenovo.thinksystem-sr850-v3.bmc.versions.v830: {version: "8.30", imagePath: /fw-830.uxz}
+      workflowV820:
+        bmcVersionV820: {order: 7, kind: BMCVersionSet, versionKey: bmc.versions.v820, setMetadataName: lenovo-v820}
+      workflowV830:
+        bmcVersionV820: {order: 7, kind: BMCVersionSet, versionKey: bmc.versions.v830, setMetadataName: lenovo-v820}
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflowV820 | toYaml }}"
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeB] } }
+            workflow: "{{ .Values.workflowV830 | toYaml }}"
+    asserts:
+      - failedTemplate:
+          errorPattern: "in more than its server filters"
+
+  #############################################################################
+  # RULE OVERRIDES - rollouts.types[].overrides has the shape of parameters: and is deep-merged over
+  # it for just that rule (and only the vendor/model it names).
+  #############################################################################
+
+  - it: should render a rule's overrides as a second set next to the carved-out default set
+    set:
+      crdVersionControl.apiVersions.biosSettingsSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcSettingsSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.biosVersionSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcVersionSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.features.readinessGates.enabled: true
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion:
+                        version: "8.20"
+                        imagePath: /fw-820.uxz
+                        setMetadataName: lenovo-v820
+    asserts:
+      - equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [nodeA]}
+        documentSelector:
+          path: metadata.name
+          value: lenovo-thinksystem-sr850-v3-bmc-version
+      - equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [nodeA]}
+        documentSelector:
+          path: metadata.name
+          value: lenovo-v820
+      - equal:
+          path: spec.bmcVersionTemplate.version
+          value: "8.20"
+        documentSelector:
+          path: metadata.name
+          value: lenovo-v820
+      # same gates/completion type as the default set: the override is the SAME workflow step
+      - equal:
+          path: spec.bmcVersionTemplate.completionConditionType
+          value: metal.cloud.sap/step2-bmc-version-done
+        documentSelector:
+          path: metadata.name
+          value: lenovo-v820
+      - equal:
+          path: spec.bmcVersionTemplate.readinessGates
+          value:
+            - {type: metal.cloud.sap/step1-bmc-settings-initial-done, requiredStatus: "True"}
+        documentSelector:
+          path: metadata.name
+          value: lenovo-v820
+
+  - it: should fail when overrides name a vendor/model that is not in parameters
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-typo: {bmc: {versions: {defaultVersion: {version: "1", imagePath: /x}}}}
+    asserts:
+      - failedTemplate:
+          errorPattern: "does not match any parameters"
+
+  - it: should fail when an override keeps the default set's name
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr850-v3: {bmc: {versions: {defaultVersion: {version: "8.20", imagePath: /fw.uxz}}}}
+    asserts:
+      - failedTemplate:
+          errorPattern: "give a variant .* its own setMetadataName"

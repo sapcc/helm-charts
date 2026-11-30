@@ -6,10 +6,10 @@ This Helm chart deploys BIOS/BMC firmware versions and settings for bare-metal s
 
 Every vendor/model is configured through two separate, single-purpose places in `values.yaml`:
 
-1. **`parameters:`** — USER INPUT. Per vendor/model firmware/settings data (version, imagePath/imageURI, settingsFileName/settingsContent), `enabled` toggles, and an optional `rollouts:` override (see below). The only place that changes when bumping a firmware version, a settings file, or turning a vendor/model/domain/variant on or off.
-2. **`Workflow:` / `rollouts.types:`** — WORKFLOW. `Workflow:` is the static, vendor/model-agnostic definition of the 6-step chain shape (stepName/kind, in order). `rollouts.types:` maps every known cluster type to a LIST OF RULES (each optionally filtered by model/server) that select which `Workflow` applies — see [rollouts.types](#rolloutstypes--workflowserver-selection-keyed-by-cluster-type) below.
+1. **`parameters:`** — USER INPUT. Per vendor/model firmware/settings data (version, imagePath/imageURI, settingsFileName/settingsContent) and `enabled` toggles. It has no `rollouts` key: all routing lives in `rollouts.types`. The only place that changes when bumping a firmware version, a settings file, or turning a vendor/model/domain/variant on or off.
+2. **`workflow:` / `rollouts.types:`** — WORKFLOW. `workflow:` is the static, vendor/model-agnostic definition of the 6-step chain shape (stepName/kind, in order). `rollouts.types:` maps every known cluster type to a LIST OF RULES (each optionally filtered by model/kind/server) that select which `workflow` applies — see [rollouts.types](#rolloutstypes--workflowserver-selection-keyed-by-cluster-type) below.
 
-`_helpers.tpl`'s `metal-settings.computedChain` combines both (plus the `crdVersionControl.features.readinessGates.enabled` feature flag) into the final ordered chain for a given model + cluster type, which the 5 step templates render into Kubernetes custom resources:
+`_helpers.tpl`'s `metal-settings.computedChain` combines both (plus the `crdVersionControl.features.readinessGates.enabled` feature flag) into the final ordered chain for a given model + cluster type, which the 5 step templates (`bios_settings`, `bios_versions`, `bmc_settings`, `bmc_versions`, `firmware_updates`) render into Kubernetes custom resources. A sixth template, `server_readiness_rules`, reuses the same chain to render the readiness rules:
 
 | Kind | Rendered | Purpose |
 |------|----------|---------|
@@ -18,9 +18,10 @@ Every vendor/model is configured through two separate, single-purpose places in 
 | `BIOSVersionSet`  | once per model | Target BIOS firmware version |
 | `BIOSSettingsSet` | once per effective cluster type | BIOS configuration settings |
 | `FirmwareUpdateSet` | once per effective cluster type | Dell repository-based firmware update (disabled by default) |
+| `ServerReadinessRule` | once per model and effective cluster type | Keeps new Servers tainted until the chain has finished (disabled by default, requires `readinessGates`) — see [Server Readiness Rules](#server-readiness-rules-featuresserverreadiness) |
 
 Additionally, when `bmcSettings.enabled` is true and the corresponding name is set, the chart creates:
-- A `ConfigMap` (`clusterConfig.configMapName`) holding cluster-level values (e.g. syslog server).
+- A `ConfigMap` (`clusterConfig.configMapName`) holding cluster-level values (e.g. syslog server). It carries the label `metal.ironcore.dev/bmcsettings-variable-source: "true"`, which marks it as a variable source for `BMCSettings` `configMapKeyRef` variables.
 - A `Secret` (`clusterConfig.hpeLicenseSecretName`) holding the HPE iLO license key.
 
 ```mermaid
@@ -46,6 +47,7 @@ flowchart LR
         BIOSV["BIOSVersionSet<br/>per model type defined by parameters"]
         BIOSS["BIOSSettingsSet<br/>per cluster type defined by rollouts"]
         FW["FirmwareUpdateSet<br/>per cluster type defined by rollouts"]
+        SRR["ServerReadinessRule<br/>per model and cluster type, when serverReadiness enabled"]
         CM["ConfigMap and Secret<br/>cluster-level values, when BMCSettings enabled in crdVersionControl"]
     end
 
@@ -60,6 +62,7 @@ flowchart LR
     CH --> BIOSV
     CH --> BIOSS
     CH --> FW
+    CH --> SRR
     CC -->|"values are used to create resources"| CM
     CC -->|"referenced in spec of CRD"| BMCS
 ```
@@ -68,7 +71,7 @@ Settings content is stored as flat YAML files under `bios_settings/` and `bmc_se
 
 ## How the Resources Are Generated
 
-Two stages run for every model and cluster type: each step template drives the render and calls `computedChain`, which decides which steps the model gets and how they are wired together.
+Two stages run for every model and cluster type: each step template drives the render and calls `computedChain`, which decides which steps the model gets and how they are wired together. The `server_readiness_rules` template calls `computedChain` the same way, but renders no step: it derives the rule conditions from the chain (see [Server Readiness Rules](#server-readiness-rules-featuresserverreadiness)).
 
 ### 1. Rendering each step (step templates)
 
@@ -581,6 +584,8 @@ When enabled, one `BMCSettingsSet` is generated per `bmc-settings` chain step (o
 
 Dynamic per-BMC values (hostname, region, building-block) are resolved at reconcile time via `objectFieldRef` — they are **not** Helm values and require no chart configuration.
 
+With `features.readinessGates.enabled: true`, a first `bmc-settings-initial` step (reading `bmc.settings.initialSettings`) is also rendered as a `BMCSettingsSet` before the BMC firmware update. Initial settings can differ per hardware generation, so each model points `initialSettings` at the settings file that fits it.
+
 ```mermaid
 flowchart LR
     subgraph helm["Helm render time"]
@@ -649,12 +654,13 @@ crdVersionControl:
     biosVersionSet: "metal.ironcore.dev/v1alpha1"
     bmcVersionSet: "metal.ironcore.dev/v1alpha1"
     firmwareUpdateSet: "system.metal.ironcore.dev/v1alpha1"
+    serverReadinessRule: "metal.ironcore.dev/v1alpha1"
   features:
     readinessGates:
       enabled: false
 ```
 
-- `apiVersions.*`: which CRD group/version to render the generated resources against. metal-operator (single-group) serves the four BIOS/BMC settings/version kinds under `metal.ironcore.dev/v1alpha1`. metal-maintenance-operator (multigroup) serves them under group-qualified versions: `system.metal.ironcore.dev/v1alpha1` for BIOS kinds, `baseboard.metal.ironcore.dev/v1alpha1` for BMC kinds. `FirmwareUpdateSet` is only served by metal-maintenance-operator's `system.metal.ironcore.dev/v1alpha1` group - there is no plain metal-operator equivalent.
+- `apiVersions.*`: which CRD group/version to render the generated resources against. metal-operator (single-group) serves the four BIOS/BMC settings/version kinds under `metal.ironcore.dev/v1alpha1`. metal-maintenance-operator (multigroup) serves them under group-qualified versions: `system.metal.ironcore.dev/v1alpha1` for BIOS kinds, `baseboard.metal.ironcore.dev/v1alpha1` for BMC kinds. `FirmwareUpdateSet` is only served by metal-maintenance-operator's `system.metal.ironcore.dev/v1alpha1` group - there is no plain metal-operator equivalent. `ServerReadinessRule` is served by metal-operator under `metal.ironcore.dev/v1alpha1`; unlike the four kinds above it keeps that group even when `readinessGates` is enabled.
 - `features.readinessGates.enabled` (default `false`) changes **how** a model's chain steps are rendered, not where their data comes from:
   - `false` (default): each chain step renders as an independent resource with no `readinessGates`/`completionConditionType` fields — compatible with the plain metal-operator apiVersions.
   - `true`: each model's chain steps render as an ORDERED sequence of resources. A step only starts once the previous step's `completionConditionType` has been patched (`status: True`) onto the related Server(s) — mirroring metal-maintenance-operator's e2e chain test. Every rendered step must then set `completionConditionType`, and every non-first step must set `readinessGates` (the chart computes both generically; it fails fast if either is missing).
@@ -715,7 +721,7 @@ A step starts only after the previous step's condition is patched as `status: Tr
 
 ### Server Readiness Rules (`features.serverReadiness`)
 
-Keeps freshly onboarded Servers unclaimable (`metal.ironcore.dev/Uninitialized:NoBind` taint) until the chain above has finished for them. It renders one cluster-scoped `ServerReadinessRule` per model and cluster type, from the same `computedChain` that renders the Sets, so it always matches what is actually deployed (this replaces the static `mmo-initial-setup` rule that used to live in the metal-maintenance-operator charts).
+Keeps freshly onboarded Servers unclaimable (`metal.ironcore.dev/Uninitialized:NoBind` taint) until the chain above has finished for them. It renders one cluster-scoped `ServerReadinessRule` per model and cluster type, from the same `computedChain` that renders the Sets, so it always matches what is actually deployed.
 
 ```yaml
 crdVersionControl:
@@ -730,10 +736,10 @@ crdVersionControl:
 
 - **Selector**: `labelKeys.type` + `labelKeys.clusterType`, same as the Sets. Servers metal-settings does not manage are never tainted.
 - **Conditions**: every *terminal* rendered step, i.e. each step whose `completionConditionType` no other rendered step gates on (all required, `True`). For a linear chain this is the last step (`step6-firmware-done` with firmware on, `step5-bios-settings-done` without it, `step3-bios-version-done` for a model without BIOS settings). Where rules split a chain so several steps run in parallel, all of them are required. Steps whose kind feature is disabled or whose `enabled` is false are not counted.
-- **Name**: `metal-settings-<vendor>-<model>-<clusterType>-<hash of conditions>`. `ServerReadinessRule.spec` is immutable, so a changed condition set (e.g. turning firmware on) produces a new rule name instead of a failed update; the old rule is pruned.
+- **Name**: `<model>-<clusterType>-<hash>`: a shortened, lower-cased model and cluster type plus a hash of the rule's identity and condition set. The name is kept short because metal-operator derives an annotation key from it. `ServerReadinessRule.spec` is immutable, so a changed condition set (e.g. turning firmware on) produces a new rule name instead of a failed update; the old rule is pruned. A duplicate name fails the render.
 - **Server subsets**: a condition is required for the whole selection only if some step publishing it is not restricted by `include.servers`. A step that exists only for a server subset (with no sibling rule publishing the same condition for the rest) is ignored, as requiring it would taint the other Servers forever.
 - **Limitation**: a step that gates on a condition that no rendered step publishes (e.g. `bmcSettings.enabled=false` while `bios-settings` still gates on `step4-bmc-settings-done`) never starts, so Servers of that model stay tainted. Keep the feature toggles and gates consistent.
-- **Deployment**: the rules are cluster-scoped and must be applied to the cluster that runs metal-operator's `Server` objects. Where the Sets are wrapped into ManagedResources (foundation-deployment `wrap-managed-resource-rules.yaml`), add `ServerReadinessRule` to the wrapped kinds. The taint is not removed when a rule is deleted. Roll out these rules before removing the old `mmo-initial-setup` rule.
+- **Deployment**: the rules are cluster-scoped and must be applied to the cluster that runs metal-operator's `Server` objects. The taint is not removed when a rule is deleted.
 
 ### Parameters (`parameters`) — user input
 
@@ -786,7 +792,7 @@ parameters:
             enabled: false          # settings.<key> level -> skips just bmc-settings-initial
 ```
 
-A model that needs different settings for different groups of cluster types (e.g. `proliant-dl560-gen11` — KVM cluster types use one BIOS settings file, Kubernetes cluster types use another) expresses that via `rollouts.types` rules keyed off its model name — see `defaultRollouts.types` in `values.yaml` for the real `proliant-dl560-gen11` example — rather than a separate `parameters` entry. ALL of a model's data lives in exactly one `parameters.<vendor>.<model>` block.
+A model that needs different settings for different groups of cluster types expresses that via `rollouts.types` rules keyed off its model name — see [rollouts.types](#rolloutstypes--workflowserver-selection-keyed-by-cluster-type) and [UC12](#uc12-different-settings-per-cluster-type-group-for-one-model) — rather than a separate `parameters` entry. ALL of a model's data lives in exactly one `parameters.<vendor>.<model>` block.
 
 ### Workflow — the static workflow shape
 
@@ -827,7 +833,7 @@ A step's `versionKey`/`settingsKey` is a fully-qualified relative path `"<domain
 
 A step's `enabled` field (e.g. `bmc-settings-initial` has one) may instead be a quoted template string tied to another values path (e.g. `"{{ .Values.crdVersionControl.features.readinessGates.enabled }}"`), re-evaluated via `tpl` at render time — a reusable pattern for any future step whose presence should depend on a values field other than `parameters:` data.
 
-A model needing a genuinely different step shape for some of its cluster types (extra/fewer steps, different `versionKey`/`settingsKey` wiring) defines its own named `Workflow` variant (e.g. `workflowSciSettings` in `values.yaml`) and references it from `rollouts.types` — see below. **Version-kind steps** (`bmc-version`/`bios-version`) have no cluster-type dimension — every `Workflow` variant a given model uses must define them identically; the chart fails fast at render time if they ever diverge across that model's cluster types.
+A model needing a genuinely different step shape for some of its cluster types (extra/fewer steps, different `versionKey`/`settingsKey` wiring) defines its own named `workflow` variant and references it from `rollouts.types` — see below. A variant may be sparse, defining only the steps that differ, with the rest coming from the shared `workflow` via a sibling rule. Different DATA for the same steps (another version, settings file or firmware params for some servers or cluster types) needs no variant: use a rule's [`overrides:`](#rule-overrides-overrides---different-data-for-specific-servers-no-variant-workflow) block. **Version-kind steps** (`bmc-version`/`bios-version`) have no cluster-type dimension — every `workflow` variant that defines them for a given model must define them identically, **except for `include`/`exclude` `servers`**, which are merged across cluster types (see [Version-kind server filters](#version-kind-server-filters-across-cluster-types)); the chart fails fast at render time if anything else diverges across that model's cluster types.
 
 A step definition may additionally set these 3 OPTIONAL manual-override fields — all pure rendering/selection control, never data, which is why they live here and nowhere under `parameters:` (see [Parameters](#parameters-parameters--user-input) above):
 
@@ -838,39 +844,44 @@ A step definition may additionally set these 3 OPTIONAL manual-override fields �
 | `readinessGatesOverride` | Replaces the auto-computed `readinessGates` outright — only needed for a step that must gate on something other than "the nearest preceding step this model has data for". |
 
 ```yaml
-workflowSciSettings: &workflowSciSettings
-  # ...other steps unchanged...
+# A variant that only changes the BIOS settings key. It is sparse: only the step that differs is
+# defined, the other steps of the model come from the shared *workflow via a sibling rule
+# (see rollouts.types below).
+workflowAltBios: &workflowAltBios
   biosSettings:
     order: 5
     kind: BIOSSettingsSet
     versionKey: bios.versions.defaultVersion
-    settingsKey: bios.settings.sciSettings
+    settingsKey: bios.settings.altSettings
+    # Only used with readinessGates. A sparse workflow has no preceding step to auto-cascade from,
+    # so it repeats the gate the full workflow would compute for this step.
+    readinessGatesOverride:
+      - type: metal.cloud.sap/step4-bmc-settings-done
+        requiredStatus: "True"
     # completionConditionTypeOverride: metal.cloud.sap/manual-bios-settings-done
-    # readinessGatesOverride:
-    #   - type: metal.cloud.sap/step3-bios-version-done
-    #     requiredStatus: "True"
 ```
 
 ### rollouts.types — workflow/server selection, keyed by cluster type
 
-`rollouts.types` maps every known cluster type to a LIST OF RULES, each shaped `{ filter?: { include?: { models?, resources?, servers? }, exclude?: { models?, resources?, servers? } }, workflow }`:
+`rollouts.types` maps every known cluster type to a LIST OF RULES, each shaped `{ filter?: { include?: { models?, resources?, servers? }, exclude?: { models?, resources?, servers? } }, workflow, overrides? }` (`overrides` is optional data for that rule only, see [Rule overrides](#rule-overrides-overrides---different-data-for-specific-servers-no-variant-workflow)):
 
 ```yaml
-# Chart default catalog - every cluster type this chart knows about.
+# Chart default catalog: every cluster type the chart knows about (see values.yaml for the actual list).
 defaultRollouts:
   types:
-    cc-kvm-compute:
+    cluster-type-a:                  # one rule, no filter: every model uses the default workflow
       - workflow: *workflow
-    sci-k8s-controlplane:
-      - workflow: *workflow
-    sci-k8s-management:
-      - workflow: *workflow
-    sci-k8s-runtime:
-      - workflow: *workflow
-    sci-k8s-storage:
-      - workflow: *workflow
-    cc-ironcore:
-      - workflow: *workflow
+    cluster-type-b:                  # two rules: model-x's BIOSSettingsSet uses different settings data
+      - filter: { exclude: { models: [model-x], resources: [BIOSSettingsSet] } }
+        workflow: *workflow
+      - filter: { include: { models: [model-x], resources: [BIOSSettingsSet] } }
+        workflow: *workflow
+        overrides:
+          <vendor>:
+            model-x:
+              bios:
+                settings:
+                  defaultSettings: alt-settings.yaml
 ```
 
 A cluster override file sets its own top-level `rollouts.types` (not nested under `defaultRollouts`) - this wins over `defaultRollouts` entirely (the chart itself never defines a top-level `rollouts:` key, so there's nothing for the override to merge against), which is what lets a single override restrict deployment to a subset of the chart's known cluster types.
@@ -889,7 +900,7 @@ A rule's `filter` is optional - omitted (or empty) matches every model/kind/serv
 
 **ALL rules that match a given model are used - not first-match-wins** - so one broad rule with `exclude: { models: [X] }` plus a second rule with `include: { models: [X] }` correctly produce two independent resources for X; similarly one broad rule with `exclude: { models: [X], servers: [nodeA] }` plus a second, narrower rule with `include: { models: [X], servers: [nodeA] }` correctly produce two independent resources that together cover every server of X without overlap, with no separate `parameters` entry needed for the second rule - see [UC13](#uc13-different-settings-for-one-specific-server-within-a-model) below. There is no separate vendor/model-level override cascade - `parameters:` has no `rollouts` key at all; ALL workflow/server routing for a given model happens via a `rollouts.types` rule's `include`/`exclude`.
 
-For a given `parameters.<vendor>.<model>` and a given effective cluster type (a key of whichever `rollouts.types` is in effect), each matching rule's resolved workflow's Settings-kind steps (`BMCSettingsSet`/`BIOSSettingsSet`) render once per (cluster type, matching rule); Version-kind steps (`BMCVersionSet`/`BIOSVersionSet`) render once per model regardless of cluster type/rule - every matching rule's resolved workflow, across every cluster type, must define identical version-kind steps for a given model.
+For a given `parameters.<vendor>.<model>` and a given effective cluster type (a key of whichever `rollouts.types` is in effect), each matching rule's resolved workflow's Settings-kind steps (`BMCSettingsSet`/`BIOSSettingsSet`) render once per (cluster type, matching rule); Version-kind steps (`BMCVersionSet`/`BIOSVersionSet`) render once per model regardless of cluster type/rule - every matching rule's resolved workflow, across every cluster type, must define identical version-kind steps for a given model, apart from their `servers` filters, which are merged (see [Version-kind server filters](#version-kind-server-filters-across-cluster-types)).
 
 How a model is resolved against `rollouts.types`:
 
@@ -911,7 +922,7 @@ flowchart TD
     RENDER --> K{"Step kind?"}
     RENDER2 --> K
     K -->|"Settings kinds"| PS["One resource per cluster type and matching rule"]
-    K -->|"Version kinds"| PV["One resource per model<br/>identical across all rules and cluster types"]
+    K -->|"Version kinds"| PV["One resource per model<br/>identical across all rules and cluster types<br/>(server filters merged)"]
 ```
 
 Cluster types, models and resource kinds are filtered by Helm at render time: they decide which CRs exist. Servers are different. The chart never enumerates real server names, so `include.servers`/`exclude.servers` are not evaluated by Helm; they are copied into the CR's selector as `matchExpressions` on the server-name label (`labelKeys.serverName`), and the operator applies the filter in the cluster. How a rule's servers become the resource's selector:
@@ -947,25 +958,22 @@ flowchart LR
     NIN --> OP
 ```
 
-**Worked example** — `proliant-dl560-gen11` uses the global default `Workflow` (and `bios.settings.defaultSettings`) for `cc-kvm-compute` (one rule, matches every model), but `sci-k8s-controlplane`/`sci-k8s-management`/`sci-k8s-runtime`/`sci-k8s-storage`/`cc-ironcore` each have TWO rules routing just `proliant-dl560-gen11` to a `workflowSciSettings` variant (pointing `bios-settings.settingsKey` at `bios.settings.sciSettings` instead) and every other model to the default `Workflow` (this is the real, bundled `defaultRollouts.types` in `values.yaml` - shown here as a cluster override would set it, via the top-level `rollouts.types`):
+**Worked example** — a model (`model-x`) needs different BIOS settings on `cluster-type-b` than everywhere else. Its `bmc-settings`/`bmc-version`/`bios-version`/`firmware` steps still come from the one shared `workflow`; only its `BIOSSettingsSet` is split off. The first rule runs every model through the default `workflow` but suppresses `BIOSSettingsSet` for `model-x`; the second rule routes just `model-x`'s `BIOSSettingsSet` through the same `workflow` with an `overrides:` block that replaces the settings data (see [Rule overrides](#rule-overrides-overrides---different-data-for-specific-servers-no-variant-workflow)). A sparse variant workflow such as `workflowAltBios` (see [Workflow](#workflow--the-static-workflow-shape)) is the older, still supported alternative. A cluster override sets this via the top-level `rollouts.types`; see [UC12](#uc12-different-settings-per-cluster-type-group-for-one-model) for the complete values.
 
 ```yaml
 rollouts:
   types:
-    sci-k8s-controlplane:
-      - filter: { exclude: { models: [proliant-dl560-gen11] } }
+    cluster-type-b:
+      - filter: { exclude: { models: [model-x], resources: [BIOSSettingsSet] } }
         workflow: *workflow
-      - filter: { include: { models: [proliant-dl560-gen11] } }
-        workflow: *workflowSciSettings
-    # ...sci-k8s-management/sci-k8s-runtime/sci-k8s-storage/cc-ironcore follow the same pattern...
-
-parameters:
-  hpe:
-    proliant-dl560-gen11:
-      bios:
-        settings:
-          defaultSettings: hpe-dl560-gen11-latest-kvm.yaml   # used for cc-kvm-compute
-          sciSettings: hpe-dl560-gen11-sci.yaml              # used for sci-*/cc-ironcore
+      - filter: { include: { models: [model-x], resources: [BIOSSettingsSet] } }
+        workflow: *workflow
+        overrides:
+          <vendor>:
+            model-x:
+              bios:
+                settings:
+                  defaultSettings: alt-settings.yaml
 ```
 
 ### setMetadataName (custom / dynamic resource names)
@@ -979,7 +987,7 @@ It may contain `{{ }}` Go template expressions, resolved via Helm's `tpl` agains
 
 ```yaml
 setMetadataName: "abc-123"                                 # -> abc-123(-<clusterType>)
-setMetadataName: "abc-{{ .Values.clusterConfig.region }}"  # -> abc-<region>(-<clusterType>)
+setMetadataName: "abc-{{ .Values.global.region }}"         # -> abc-<region>(-<clusterType>)
 ```
 
 Because `setMetadataName` lives on the shared step definition, a literal string applies identically to every model resolving that `Workflow` (or variant). A per-model custom name therefore needs its own named `Workflow` variant (with `setMetadataName` set on the relevant step) assigned via a `rollouts.types` rule scoped to just that one model — see [UC11](#uc11-give-a-resource-a-custom--dynamic-name) below for a worked example.
@@ -1139,7 +1147,7 @@ rollouts:
 
 Only the cluster type(s) listed here get Settings resources generated — see [rollouts.types](#rolloutstypes--workflowserver-selection-keyed-by-cluster-type) above for the full rule-list schema.
 
-**Referencing `Workflow`/`workflowSciSettings`/etc. from a separate cluster override file:** , reference it as a `tpl`-evaluated string — by render time `.Values` is the fully-merged tree across every values file, so `.Values.workflow` resolves correctly without any duplication:
+**Referencing `workflow` and its variants from a separate cluster override file:** reference it as a `tpl`-evaluated string — by render time `.Values` is the fully-merged tree across every values file, so `.Values.workflow` resolves correctly without any duplication:
 
 ```yaml
 rollouts:
@@ -1298,7 +1306,7 @@ crdVersionControl:
       enabled: true
 ```
 
-See [crdVersionControl](#crdversioncontrol--readiness-gate-chaining) above for the full behavior.
+See [Readiness-Gate Chaining](#readiness-gate-chaining-apiversions--readinessgates) above for the full behavior.
 
 ### UC11: Give a Resource a Custom / Dynamic Name
 
@@ -1340,46 +1348,38 @@ See [setMetadataName](#setmetadataname-custom--dynamic-resource-names) above for
 
 ### UC12: Different Settings Per Cluster-Type Group For One Model
 
-Different BIOS tuning per cluster type for the same physical model (this is the real, bundled `defaultRollouts.types` in `values.yaml` for `proliant-dl560-gen11` - shown here as a cluster override would set it):
+Different BIOS tuning per cluster type for the same physical model. Only the `BIOSSettingsSet` is split; every other step stays on the shared `*workflow`. The second rule replaces the settings file for just that model and cluster type via `overrides:` (the equivalent, older way is the sparse `workflowAltBios` variant from [Workflow](#workflow--the-static-workflow-shape), reading a second key such as `bios.settings.altSettings` from `parameters`):
 
 ```yaml
 rollouts:
   types:
-    sci-k8s-controlplane:
-      - filter: { exclude: { models: [proliant-dl560-gen11] } }
+    cluster-type-a:
+      - workflow: *workflow          # default settings
+    cluster-type-b:
+      - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
-      - filter: { include: { models: [proliant-dl560-gen11] } }
-        workflow: *workflowSciSettings
-    sci-k8s-management:
-      - filter: { exclude: { models: [proliant-dl560-gen11] } }
+      - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
-      - filter: { include: { models: [proliant-dl560-gen11] } }
-        workflow: *workflowSciSettings
+        overrides:
+          hpe:
+            proliant-dl560-gen11:
+              bios:
+                settings:
+                  defaultSettings: hpe-dl560-gen11-sci.yaml   # used for cluster-type-b
 
 parameters:
   hpe:
     proliant-dl560-gen11:
       bios:
         settings:
-          defaultSettings: hpe-dl560-gen11-latest-kvm.yaml   # used for cc-kvm-compute
-          sciSettings: hpe-dl560-gen11-sci.yaml              # used for sci-k8s-controlplane/-management
+          defaultSettings: hpe-dl560-gen11-latest-kvm.yaml   # used for cluster-type-a
 ```
 
 ### UC13: Different Settings For One Specific Server Within a Model
 
-`include`/`exclude` alone can only scope by model/kind, not by individual server - `servers` is how a rule reaches down to exactly ONE node (not the whole model, not a whole cluster type) without gating whether the rule matches (servers are never known at template time, only forwarded as a label selector) - the real `a-qa-de-100` pattern for Dell PowerEdge R770 node `node004-bb098`, which needs a NIC-slot10-specific BIOS settings flow that every other R770 must NOT get. Unlike `setMetadataName`-only variants (UC11), this needs NO second `parameters` entry — it's still one real model, `poweredge-r770`, with two `settings` variants:
+`include`/`exclude` alone can only scope by model/kind, not by individual server - `servers` is how a rule reaches down to exactly ONE node (not the whole model, not a whole cluster type) without gating whether the rule matches (servers are never known at template time, only forwarded as a label selector). In this example one Dell PowerEdge R770 node (`node004-bb098`) needs a NIC-slot10-specific BIOS settings flow that every other R770 must NOT get.
 
-```yaml
-parameters:
-  dell:
-    poweredge-r770:
-      bios:
-        settings:
-          defaultSettings: dell-r770.yaml
-          nicSlot10Settings: dell-r770-nic-slot10.yaml
-```
-
-Splitting only `bios-settings` by server, while every other step (`bmc-settings`/`bmc-version`/`bios-version`/`firmware`) stays uniform across every `poweredge-r770` server, takes just **two** rules — one broad rule covering everything for `poweredge-r770` (its `exclude.servers` carves `node004-bb098` out of just its `BIOSSettingsSet` step, leaving every other step, and every other server's `BIOSSettingsSet`, untouched), plus one narrow rule covering only `node004-bb098`'s `BIOSSettingsSet`. Both rules reference the exact same, completely unmodified `*workflow` for everything except the split step - no disabled/omitted-step Workflow variant is needed for the broad rule, which matters because a disabled or omitted step still participates in the `readinessGates` cascade if it's present in a Workflow at all (its absence shifts what "the nearest preceding step" means for the steps after it) - `exclude` sidesteps this by narrowing only the matched step's own `serverFilter`, never touching cascade/`completionConditionType` computation:
+Splitting only `bios-settings` by server, while every other step (`bmc-settings`/`bmc-version`/`bios-version`/`firmware`) stays uniform across every `poweredge-r770` server, takes just **two** rules, both using the exact same, completely unmodified `*workflow`: one broad rule covering everything for `poweredge-r770` (its `exclude.servers` carves `node004-bb098` out of just its `BIOSSettingsSet` step, leaving every other step, and every other server's `BIOSSettingsSet`, untouched), plus one narrow rule covering only `node004-bb098`'s `BIOSSettingsSet`, whose `overrides:` block (shaped like `parameters:`, see [Rule overrides](#rule-overrides-overrides---different-data-for-specific-servers-no-variant-workflow)) replaces just the settings file for that node. No second `parameters` entry, no variant Workflow, no `order`/`readinessGates` fields:
 
 ```yaml
 rollouts:
@@ -1390,14 +1390,30 @@ rollouts:
             models: [poweredge-r770]
             resources: [BIOSSettingsSet]
             servers: [node004-bb098]
-        workflow: *workflow
+        workflow: "{{ .Values.workflow | toYaml }}"
       - filter:
           include:
             models: [poweredge-r770]
             resources: [BIOSSettingsSet]
             servers: [node004-bb098]
-        workflow: *workflowR770NicSlot10
+        workflow: "{{ .Values.workflow | toYaml }}"
+        overrides:
+          dell:
+            poweredge-r770:
+              bios:
+                settings:
+                  defaultSettings:
+                    settingsFileName: dell-r770-nic-slot10.yaml   # or settingsContent: |  ... inline flow
+                    setMetadataName: dell-poweredge-r770-nic-slot10
+```
 
+Both rules' `include`/`exclude` only match `poweredge-r770` - every other model is unaffected. The first rule renders `bmc-settings`/`bmc-version`/`bios-version`/`firmware` uniformly for every R770 server, AND renders `BIOSSettingsSet` for every R770 server except `node004-bb098` (its `serverSelector.matchExpressions` end up `NotIn [node004-bb098]`). The second rule renders ONLY `BIOSSettingsSet`, scoped to just `node004-bb098` (`In [node004-bb098]`), with the overridden settings. Because both rules use the same `*workflow`, the second rule's `readinessGates`/`completionConditionType` are exactly those of the broad rule's `bios-settings` step (steps the rule skips only because of `include.resources` still take part in the gate cascade).
+
+In practice, this is the standard pattern for "one specific server within a model needs different data for just one step": a broad rule whose `exclude.servers` carves the kind away from the server, plus a narrow `include`-scoped rule (or more, for more servers) with an `overrides:` block.
+
+The older way - a sparse, one-step Workflow variant carrying its own `order`, `setMetadataName` and `readinessGatesOverride`, plus an extra `parameters` entry for the data - still works and is the right tool when the step SHAPE (not just its data) differs. For this node it would look like this (`parameters.dell.poweredge-r770.bios.settings` gets a second key, `nicSlot10Settings`, pointing at the NIC-slot10 file); since the sparse variant has no preceding step of its own to auto-cascade from, its `readinessGatesOverride` repeats the gate the full workflow computes for this step:
+
+```yaml
 workflowR770NicSlot10: &workflowR770NicSlot10
   biosSettings:
     order: 5
@@ -1406,25 +1422,61 @@ workflowR770NicSlot10: &workflowR770NicSlot10
     settingsKey: bios.settings.nicSlot10Settings
     setMetadataName: dell-poweredge-r770-nic-slot10
     readinessGatesOverride:
-      - type: metal.cloud.sap/step3-bios-version-done
+      - type: metal.cloud.sap/step4-bmc-settings-done
         requiredStatus: "True"
 ```
 
-Both rules' `include`/`exclude` only match `poweredge-r770` - every other model is unaffected. The first rule renders `bmc-settings`/`bmc-version`/`bios-version`/`firmware` uniformly for every R770 server, AND renders `BIOSSettingsSet` for every R770 server except `node004-bb098` (its `serverSelector.matchExpressions` end up `NotIn [node004-bb098]`) - all from one continuous, single cascade pass, so `bios-settings`' `readinessGates` auto-computes correctly against this same rule's own `bios-version` step with no override needed on the broad rule. The second rule renders ONLY `BIOSSettingsSet`, scoped to just `node004-bb098` (`In [node004-bb098]`) - since its `Workflow` is a standalone, sparse one-step chain (no preceding `bios-version` of its own), its `readinessGates` needs the explicit `readinessGatesOverride` shown above, matching what the broad rule's auto-cascade computes for the same step name/order.
 
-In practice, this is the standard pattern for "one specific server within a model needs a different variant of just one step": a broad rule whose `exclude.servers` carves the split kind away from one server for the model, plus a narrow `include`-scoped rule (or more, for more servers) covering just that server with its own Workflow variant for that one step - no separate Workflow variant is needed for the broad rule's role, since `exclude` only narrows its existing `*workflow` reference in place.
+#### Rule overrides (`overrides:`) - different data for specific servers, no variant Workflow
+
+A `rollouts.types` rule may carry an `overrides:` block shaped exactly like `parameters:` (`<vendor>` → `<model>` → `bmc`/`bios`/`firmware` → `versions`/`settings`/`params` → key). It is deep-merged over `parameters` **for that rule only** and only for the vendor/model it names, so the rule renders the SAME `workflow` (same steps, same `order`, same `completionConditionType`/`readinessGates`) with different data. Pair it with the usual `exclude`/`include` `servers` rule pair to give specific servers a different version/settings/firmware, e.g. a node that already runs a newer BMC firmware:
+
+```yaml
+rollouts:
+  types:
+    cc-kvm-compute:
+      - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [node004-bb644] } }
+        workflow: "{{ .Values.workflow | toYaml }}"
+      - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [node004-bb644] } }
+        workflow: "{{ .Values.workflow | toYaml }}"
+        overrides:
+          lenovo:
+            thinksystem-sr850-v3:
+              bmc:
+                versions:
+                  defaultVersion:                 # same key the step reads, only these fields change
+                    version: "RSX332W 8.20 2026-09-29"
+                    imagePath: "/hw-firmware/lenovo/thinksystem-sr850-v3/<file>.uxz"
+                    setMetadataName: lenovo-thinksystem-sr850-v3-8-20
+```
+
+- Works for every rollout kind, since each step reads its data from `parameters`: `versions.<key>` (`version`, `imagePath`/`imageURI`) for `BMCVersionSet`/`BIOSVersionSet`, `settings.<key>` (`settingsFileName`/`settingsContent`, or a bare file name) for `BMCSettingsSet`/`BIOSSettingsSet`, `params.<key>` for `FirmwareUpdateSet`.
+- Values are **merged** over the base entry - list only what changes (e.g. just `catalogFile` for a firmware override, or just `settingsContent`). A bare settings file name in `parameters` is treated as `{settingsFileName: <name>}` when the override is a map.
+- The override only affects the vendor/model it names; other models matched by the same rule are untouched, so no per-model variant Workflow is needed.
+- Every `<vendor>.<model>` under `overrides:` must exist in `parameters:` (the render fails otherwise).
+- The overridden resource needs its own name: set `setMetadataName` inside the overridden entry (settings and firmware sets get the cluster type appended, as for any static name). Without it the resource collides with the default one and the render fails.
+- `include.resources` selects by KIND. A kind with several steps (`BMCSettingsSet`: `bmcSettingsInitial` and `bmcSettings`) renders all of them in the override rule, so override each step's entry (a `setMetadataName` is enough for an entry that keeps its data).
+- A step that a rule skips only because `include.resources` does not list its kind still takes part in the `readinessGates` cascade, so the override rule's `completionConditionType`/`readinessGates` are identical to the default rule's.
+
+
+#### Version-kind server filters across cluster types
+
+`BMCVersionSet`/`BIOSVersionSet` render once per model and their selector has no cluster-type label, so a server carve-out written under ONE cluster type necessarily applies to that model's servers in every cluster type. Instead of requiring the same `exclude`/`include` rules under every cluster type, the chart merges `servers` for the same version-kind step across all cluster types/rules:
+
+- `exclude.servers`: union. A node excluded under any cluster type is excluded from the model's resource.
+- `include.servers`: union, unless some cluster type/rule defines the same step without any `include.servers` (unrestricted), which wins.
+- Anything else that differs for the same step (version, image, `readinessGates`, `order`, ...) still fails the render with "resolves differently ... in more than its server filters".
+
+So carving `node004-bb644` out of `thinksystem-sr850-v3`'s `BMCVersionSet` only needs the `exclude`/`include` rule pair under the cluster type the node lives in (e.g. `cc-kvm-compute`); the other cluster types keep their normal rules. A further node in another cluster type is just one more such pair under that type - both nodes end up in the one merged `NotIn` list of the default set and in the `In` list of a shared variant step. Notes:
+
+- A rule's `exclude.models`/`servers` lists may name several models and nodes at once; names that don't belong to a matched model are harmless extras in its `NotIn` list.
+- A carved-out node must be covered by a variant step (own step key, a distinct `order`, plus `completionConditionTypeOverride`/`readinessGatesOverride` to keep the readiness chain intact when gates are enabled) or it gets no resource of that kind.
+- This merging only applies to the version kinds. Settings kinds and `FirmwareUpdateSet` carry the cluster type in their selector and stay per cluster type.
 
 
 ## Available Cluster Types
 
-`defaultRollouts.types` (in `values.yaml`) is the full catalog:
-
-- `cc-kvm-compute`
-- `sci-k8s-controlplane`
-- `sci-k8s-management`
-- `sci-k8s-runtime`
-- `sci-k8s-storage`
-- `cc-ironcore`
+`defaultRollouts.types` in `values.yaml` is the full catalog of cluster types the chart knows about; refer to it for the current list.
 
 The top-level `rollouts.types:` (unset by default) is where a real cluster's actual type(s) should be set — see [Cluster-Type Scoping](#cluster-type-scoping-and-enabled-toggles) above. See `parameters:` in `values.yaml` for the full, current vendor/model inventory — static copies here tend to drift out of date as models are added/retired.
 
@@ -1432,28 +1484,15 @@ The top-level `rollouts.types:` (unset by default) is where a real cluster's act
 
 ### BIOS Settings (`bios_settings/`)
 
-BIOS settings flow content is stored as flat YAML files under `bios_settings/`, referenced via `settings.<key>` (or a `settingsFileName` on the object form) in `values.yaml`:
-
-```
-dell-default.yaml             dell-r660-mgmt.yaml            dell-r6715.yaml
-dell-r7615.yaml                dell-r770.yaml                 dell-r860-kvm.yaml
-hpe-dl380-gen11.yaml           hpe-dl380-gen11-latest-kvm.yaml  hpe-dl380-gen12.yaml
-hpe-dl560-gen11-kvm.yaml       hpe-dl560-gen11-latest-kvm.yaml  hpe-dl560-gen11-sci.yaml
-lenovo-sr650.yaml              lenovo-sr650-v3.yaml           lenovo-sr655-v3.yaml
-lenovo-sr850p.yaml             lenovo-sr850p-kvm.yaml         lenovo-sr850-v3.yaml
-lenovo-sr850-v3-new.yaml       lenovo-sr850-v4.yaml           lenovo-sr950.yaml
-lenovo-sr950-v3.yaml
-```
+BIOS settings flow content is stored as flat YAML files under `bios_settings/`, referenced via `settings.<key>` (or a `settingsFileName` on the object form) in `values.yaml`. BIOS settings files are inlined verbatim.
 
 ### BMC Settings (`bmc_settings/`)
 
 BMC settings are stored under `bmc_settings/` and also rendered via `tpl`. They may contain `{{ .Values.clusterConfig.* }}` references for the ConfigMap/Secret values. Per-BMC dynamic values (hostname, region, building-block) are resolved at reconcile time via `objectFieldRef` — not Helm templating.
 
-```
-dell-default.yaml   dell-initial-default.yaml   dell-r6715.yaml   dell-r770.yaml   hpe-default.yaml   lenovo-default.yaml   lenovo-sr850-v4.yaml
-```
+Files used for the `bmc-settings-initial` step (only rendered with `readinessGates` enabled) are referenced through `settings.initialSettings`; all others through `settings.defaultSettings`.
 
-See each model's `parameters.<vendor>.<model>.<bmc|bios>.settings` in `values.yaml` for which file it actually uses.
+See each model's `parameters.<vendor>.<model>.<bmc|bios>.settings` in `values.yaml` for which file it actually uses, and the `bios_settings/` and `bmc_settings/` directories for the available files.
 
 ## CI Integration
 
@@ -1481,10 +1520,13 @@ Unit test files are located in `tests/`:
 
 | File | Description |
 |------|--------------|
-| `bios_settings_test.yaml` | Tests BIOSSettingsSet rendering, `enabled` cascading, and `rollouts.types` scoping |
-| `bios_versions_test.yaml` | Tests BIOSVersionSet rendering and `enabled` cascading |
+| `bios_settings_test.yaml` | Tests BIOSSettingsSet rendering, `enabled` cascading, `rollouts.types` scoping and rule `overrides` |
+| `bios_versions_test.yaml` | Tests BIOSVersionSet rendering, `enabled` cascading and server-filter merging across cluster types |
 | `bmc_settings_test.yaml` | Tests BMCSettingsSet rendering, `enabled` cascading, and `rollouts.types` scoping |
-| `bmc_versions_test.yaml` | Tests BMCVersionSet rendering and `enabled` cascading |
+| `bmc_versions_test.yaml` | Tests BMCVersionSet rendering, `enabled` cascading, server-filter merging across cluster types and rule `overrides` |
+| `firmware_updates_test.yaml` | Tests FirmwareUpdateSet rendering and Dell repository field composition |
+| `server_readiness_rules_test.yaml` | Tests ServerReadinessRule rendering (conditions, naming, preconditions) |
+| `rollout_permutations_test.yaml` | Tests server carve-outs and rule `overrides` across cluster types, vendors, models and kinds (BMC/BIOS versions, BIOS/BMC settings, firmware), with readiness gates on and off |
 
 ## Verifying Rendered Resources
 
@@ -1502,4 +1544,41 @@ helm template . --set parameters.hpe.enabled=false --set parameters.lenovo.enabl
 # override file - see ci/filter-targeted-values.yaml for a worked example)
 helm template . -f ci/filter-targeted-values.yaml
 ```
+
+### Checking a Server's rollout progress (readiness gates enabled)
+
+With `crdVersionControl.features.readinessGates.enabled: true` the chain steps run in order, each one waiting for the previous step's `completionConditionType`. To see which step a Server is in and what is blocked, list the resources the Sets created for it. `BLOCKED=YES` marks a resource that is still `Pending` and carries readiness gates, i.e. it waits for the gate listed in `READINESS_GATES`; the step that is currently running is the one that is `InProgress` with no gates. The resource groups below are the ones used with the gated (`baseboard.`/`system.metal.ironcore.dev`) apiVersions; without gates the same kinds live in `metal.ironcore.dev`.
+
+```bash
+N=node001; kubectl get  biosversions.system.metal.ironcore.dev,biossettings.system.metal.ironcore.dev,firmwareupdates.system.metal.ironcore.dev,bmcversions.baseboard.metal.ironcore.dev,bmcsettings.baseboard.metal.ironcore.dev -A -o json \
+| jq -r --arg n "${N%-system-*}" '
+  ["KIND","NAME","STATE","READINESS_GATES","BLOCKED"],
+  (.items[]
+   | select((.spec.serverRef.name // .spec.bmcRef.name // "") | . == $n or startswith($n + "-system-"))
+   | . as $item
+   | ($item.spec.readinessGates // []) as $gates
+   | ($item.status.state // "-") as $state
+   | [
+       .kind,
+       .metadata.name,
+       $state,
+       ($gates | map(.conditionType // .type // tostring) | if length == 0 then "-" else join(", ") end),
+       (if ($gates | length) > 0 and $state == "Pending" then "YES" else "-" end)
+     ])
+  | @tsv' | column -t -s$'\t'
+```
+
+Example output for a server that is still in the first step (`bmc-settings-initial` is `InProgress`, everything after it waits for the previous step's condition):
+
+```
+KIND            NAME                                                                       STATE       READINESS_GATES                                  BLOCKED
+BIOSVersion     dell-poweredge-r7715-bios-version-node001-system-0                   Pending     metal.cloud.sap/step2-bmc-version-done           YES
+BIOSSettings    dell-poweredge-r7715-sci-k8s-storage-bios-settings-node001-system-0  Pending     metal.cloud.sap/step4-bmc-settings-done          YES
+FirmwareUpdate  dell-poweredge-r7715-sci-k8s-storage-firmware-node001-system-0       Pending     metal.cloud.sap/step5-bios-settings-done         YES
+BMCVersion      dell-poweredge-r7715-bmc-version-node001                             Pending     metal.cloud.sap/step1-bmc-settings-initial-done  YES
+BMCSettings     dell-poweredge-r7715-sci-k8s-storage-bmc-settings-initial-node001   InProgress  -                                                -
+BMCSettings     dell-poweredge-r7715-sci-k8s-storage-bmc-settings-node001            Pending     metal.cloud.sap/step3-bios-version-done          YES
+```
+
+Set `N` to the node name (the `-system-<n>` suffix is stripped). A gate such as `step1-bmc-settings-initial-done` is satisfied once the same condition type is `True` on the Server's `status.conditions`.
 

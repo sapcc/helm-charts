@@ -17,9 +17,10 @@
 {{/*
 BIOSVersionSet steps have no clusterType dimension of their own - they render once per MODEL. But
 workflow is resolved per effective cluster type (see metal-settings.resolveWorkflowForClusterType),
-so this collects each cluster type's resolved BIOSVersionSet step(s) and verifies they're
-identical before rendering once - a model whose cluster types resolve to genuinely different
-version-kind definitions is a misconfiguration and fails fast here with a clear error.
+so this collects each cluster type's resolved BIOSVersionSet step(s) and merges their server
+filters (see metal-settings.mergeVersionStep) before rendering once - a model whose cluster types
+resolve to genuinely different version-kind definitions is a misconfiguration and fails fast here
+with a clear error.
 */}}
 {{- $versionSteps := dict }}
 {{- range $clusterType, $_ := $effectiveTypes }}
@@ -27,13 +28,13 @@ version-kind definitions is a misconfiguration and fails fast here with a clear 
 {{- range $ruleIndex, $chain := $chainsByRule }}
 {{- range $stepName, $step := $chain }}
 {{- if eq $step.kind "BIOSVersionSet" }}
-{{- if hasKey $versionSteps $stepName }}
-{{- $existing := index $versionSteps $stepName }}
-{{- if not (deepEqual $existing.step $step) }}
-{{- fail (printf "metal-settings: parameters.%s.%s step %q (BIOSVersionSet) resolves differently for cluster type %q (rule %d) than for cluster type %q (rule %d) - version-kind steps must be identical across every cluster type/rule a model has (check rollouts.types)" $vendor $model $stepName $clusterType $ruleIndex $existing.clusterType $existing.ruleIndex) }}
-{{- end }}
+{{- $resolvedName := include "metal-settings.versionResourceName" (dict "vendor" $vendor "model" $model "stepName" $stepName "step" $step "gatesEnabled" $gatesEnabled "root" $) }}
+{{- if hasKey $versionSteps $resolvedName }}
+{{- $existing := index $versionSteps $resolvedName }}
+{{- $merged := include "metal-settings.mergeVersionStep" (dict "existing" $existing.step "incoming" $step "kind" "BIOSVersionSet" "vendor" $vendor "model" $model "stepName" $resolvedName "existingClusterType" $existing.clusterType "clusterType" $clusterType) | fromYaml }}
+{{- $_ := set $existing "step" $merged }}
 {{- else }}
-{{- $_ := set $versionSteps $stepName (dict "clusterType" $clusterType "ruleIndex" $ruleIndex "step" $step) }}
+{{- $_ := set $versionSteps $resolvedName (dict "stepName" $stepName "clusterType" $clusterType "ruleIndex" $ruleIndex "step" $step) }}
 {{- end }}
 {{- else if not (has $step.kind $knownKinds) }}
 {{- fail (printf "metal-settings: chain step %q (parameters.%s.%s) has unknown kind %q (expected one of %v)" $stepName $vendor $model $step.kind $knownKinds) }}
@@ -49,21 +50,27 @@ Map iteration in Go templates is key-sorted (not insertion order), so steps are 
 by their explicit "order" field to guarantee correct sequencing.
 */}}
 {{- $orderedSteps := dict }}
-{{- range $stepName, $entry := $versionSteps }}
+{{- $orderOwners := dict }}
+{{- $minOrder := 0 }}
+{{- range $resolvedName, $entry := $versionSteps }}
 {{- $step := $entry.step }}
+{{- $stepName := $entry.stepName }}
 {{- if not $step.order }}
 {{- fail (printf "metal-settings: chain step %q for parameters.%s.%s has no order" $stepName $vendor $model) }}
 {{- end }}
-{{- $orderKey := printf "%04d" (int $step.order) }}
-{{- if hasKey $orderedSteps $orderKey }}
+{{/* Several resources may come from ONE step (rule overrides); different steps still can't share an order. */}}
+{{- $orderKey := printf "%04d-%s" (int $step.order) $resolvedName }}
+{{- if and (hasKey $orderOwners (toString (int $step.order))) (ne (index $orderOwners (toString (int $step.order))) $stepName) }}
 {{- fail (printf "metal-settings: parameters.%s.%s has two chain steps with order %d" $vendor $model (int $step.order)) }}
 {{- end }}
-{{- $_ := set $orderedSteps $orderKey (dict "stepName" $stepName "kind" $step.kind "enabled" $step.enabled "params" ($step.params | default dict)) }}
+{{- $_ := set $orderOwners (toString (int $step.order)) $stepName }}
+{{- if or (eq $minOrder 0) (lt (int $step.order) $minOrder) }}
+{{- $minOrder = int $step.order }}
+{{- end }}
+{{- $_ := set $orderedSteps $orderKey (dict "stepName" $stepName "resourceName" $resolvedName "order" (int $step.order) "kind" $step.kind "enabled" $step.enabled "params" ($step.params | default dict)) }}
 {{- end }}
 
-{{- $stepIndex := 0 }}
 {{- range $orderKey, $s := $orderedSteps }}
-{{- $stepIndex = add $stepIndex 1 }}
 {{- $stepName := $s.stepName }}
 {{- $params := $s.params }}
 {{- $imageURI := $params.imageURI }}
@@ -80,20 +87,12 @@ by their explicit "order" field to guarantee correct sequencing.
 {{- if not $params.completionConditionType }}
 {{- fail (printf "metal-settings: chain step %q (parameters.%s.%s) has no params.completionConditionType (required when crdVersionControl.features.readinessGates.enabled=true)" $stepName $vendor $model) }}
 {{- end }}
-{{- if and (gt $stepIndex 1) (not $params.readinessGates) }}
+{{- if and (gt (int $s.order) $minOrder) (not $params.readinessGates) }}
 {{- fail (printf "metal-settings: chain step %q (parameters.%s.%s) has no params.readinessGates (required for non-first chain steps when crdVersionControl.features.readinessGates.enabled=true)" $stepName $vendor $model) }}
 {{- end }}
 {{- end }}
 {{- $serverFilters := $params.serverFilter | default (dict "included" (list) "excluded" (list)) }}
-{{- $defaultName := printf "%s-%s" (lower $vendor) (lower $model) }}
-{{- if $gatesEnabled }}
-{{- $defaultName = printf "%s-%s-%s" (lower $vendor) (lower $model) $stepName }}
-{{- end }}
-{{/* params.setMetadataName: see values.yaml's "Machine inventory" comment for naming/tpl rules. */}}
-{{- $resourceName := $defaultName }}
-{{- if $params.setMetadataName }}
-{{- $resourceName = tpl $params.setMetadataName $ }}
-{{- end }}
+{{- $resourceName := $s.resourceName }}
 {{- if hasKey $usedNames $resourceName }}
 {{- fail (printf "metal-settings: duplicate BIOSVersionSet name %q (model %q). Set a unique params.setMetadataName on one of the conflicting chain steps." $resourceName $model) }}
 {{- end }}
