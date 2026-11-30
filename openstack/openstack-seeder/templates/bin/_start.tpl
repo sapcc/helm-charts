@@ -12,7 +12,7 @@ URL_BASE={{include "keystone_url" .}}
 export OS_AUTH_URL=${URL_BASE}/v3
 export OS_AUTH_TYPE=v3password
 export OS_USERNAME={{ .Values.keystone.username }}
-export OS_PASSWORD={{ .Values.keystone.password }}
+# OS_PASSWORD is injected via secretKeyRef in the Deployment
 {{- if .Values.keystone.userDomainId }}
 export OS_USER_DOMAIN_ID={{ .Values.keystone.userDomainId }}
 {{- end }}
