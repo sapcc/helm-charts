@@ -64,8 +64,12 @@ data:
     # Client is PXE booting over EFI without iPXE ROM; send EFI version of iPXE chainloader
     dhcp-boot=tag:efi,tag:!ipxe,{{ .Values.ipxe.efi.file | default "snponly.efi" }},{{ .Values.dnsmasq.externalIP }}
 
+    # Cisco NX-OS POAP clients identify themselves via vendor class; tag them so
+    # the BIOS chainloader below is not sent to them (they get bootfile via option 67).
+    dhcp-vendorclass=set:cisco-poap,Cisco
+
     # Client is running PXE over BIOS; send BIOS version of iPXE chainloader
-    dhcp-boot=/undionly.kpxe,{{ .Values.dnsmasq.externalIP }}
+    dhcp-boot=tag:!cisco-poap,/undionly.kpxe,{{ .Values.dnsmasq.externalIP }}
     {{- if .Values.networkOperator.enabled }}
 
     # Network Operator ZTP — tag-scoped, does not interfere with iPXE options
