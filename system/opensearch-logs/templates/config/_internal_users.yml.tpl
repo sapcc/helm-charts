@@ -55,13 +55,13 @@ compute2:
   backend_roles:
   - "compute"
 
-{ .Values.users.data.username }}:
+{{ .Values.users.data.username }}:
   hash: "{{ .Values.users.data.nohash }}"
   reserved: true
   backend_roles:
   - "data"
 
-{ .Values.users.data2.username }}:
+{{ .Values.users.data2.username }}:
   hash: "{{ .Values.users.data2.nohash }}"
   reserved: true
   backend_roles:
