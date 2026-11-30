@@ -59,9 +59,16 @@ spec:
         - name: manila-netapp-filers
           configMap:
             name: manila-netapp-filers
-        - name: secret-volume
+        {{- if .Values.netapp.filer_passwords }}
+        - name: netapp-filer-passwords
           secret:
             secretName: manila-nanny-secret
+            items:
+              {{- range $filer, $password := .Values.netapp.filer_passwords }}
+              - key: netapp-password-{{ $filer }}
+                path: {{ $filer }}
+              {{- end }}
+        {{- end }}
       initContainers:
         {{- include "utils.snippets.kubernetes_entrypoint_init_container" (list . (dict "service" .Values.dependencyService)) | indent 8 }}
       containers:
@@ -296,18 +303,16 @@ spec:
                 secretKeyRef:
                   name: manila-nanny-secret
                   key: manila_netapp_api_username
-            - name: MANILA_NANNY_NETAPP_API_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: manila-nanny-secret
-                  key: manila_netapp_api_password
             - name: PYTHONUNBUFFERED
               value: "1"
             {{- include "envSentry" . | nindent 12 }}
           volumeMounts:
             {{- include "mountManilaConfig" . | nindent 12 }}
-            - name: secret-volume
-              mountPath: /etc/secret-volume
+            {{- if .Values.netapp.filer_passwords }}
+            - name: netapp-filer-passwords
+              mountPath: /etc/manila/netapp-passwords
+              readOnly: true
+            {{- end }}
           resources:
             {{- .Values.nannies.snapshot_missing.resources | default .Values.resources | toYaml | nindent 13 }}
           {{ include "promPort" .Values.nannies.snapshot_missing | nindent 10 | trim }}
