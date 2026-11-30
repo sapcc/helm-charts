@@ -114,7 +114,7 @@ backend_url = {{ if eq .Values.coordinationBackend "memcached" -}}
 {{- else if eq .Values.coordinationBackend "file" -}}
     file://$state_path/coordination
 {{- else if eq .Values.coordinationBackend "etcd" -}}
-    etcd3+http://{{ .Values.etcd.service_name }}:{{ .Values.etcd.port | default 2379 }}?api_version=v3
+    etcd3+http://{{ .Values.etcd.name }}-client:{{ .Values.etcd.port | default 2379 }}?api_version=v3
 {{- else }}
     {{ fail ".Values.coordinationBackend needs to be either \"etcd\", \"memcached\" or \"file\"" }}
 {{- end }}
