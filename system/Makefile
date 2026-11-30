@@ -285,6 +285,26 @@ build-metal-maintenance-operator-remote:
 		yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-maintenance-operator-remote/Chart.yaml; \
 	fi
 
+build-metal-telemetry-operator:
+	@helm dep up metal-telemetry-operator
+	@yq -i '.version = (.version | split(".") | .[2] = (.[2] | tonumber + 1 | . + "") | join("."))' metal-telemetry-operator/Chart.yaml
+
+build-metal-telemetry-operator-remote:
+	@helm dep up metal-telemetry-operator-remote
+	@helm template metal-telemetry-operator \
+		metal-telemetry-operator-remote/charts/metal-telemetry-operator*.tgz \
+		--include-crds \
+		-n kube-system \
+		-f metal-telemetry-operator-remote/values-managed-resources.yaml | \
+		$(SED) 's/kind: Role/kind: ClusterRole/g' - | \
+		yq eval 'select(.kind != "Service" and .kind != "Deployment" and .kind != "PodDisruptionBudget" and .metadata.name != "metal-telemetry-operator-leader-election-role" and .metadata.name != "metal-telemetry-operator-leader-election-rolebinding")' - \
+		> metal-telemetry-operator-remote/managedresources/crds-and-rbac.yaml
+	@if [ "$(DEV)" = "1" ]; then \
+		SHA=$$(git rev-parse --short HEAD) yq -i '.version = "0.0.0-" + strenv(SHA)' metal-telemetry-operator-remote/Chart.yaml; \
+	else \
+		yq -i '.version = (.version | split(".") | .[2] = (.[2] | split("-") | .[0] | tonumber + 1 | . + "") | join("."))' metal-telemetry-operator-remote/Chart.yaml; \
+	fi
+
 build-metal-onboarding-operator:
 	@helm dep up metal-onboarding-operator
 	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-onboarding-operator/Chart.yaml
