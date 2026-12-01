@@ -172,7 +172,7 @@ for data in $(find /var/lib/postgresql/ -mindepth 1 -maxdepth 1 -type d -not -na
 
   # PostgreSQL 18 defaults to checksums enabled and requires them when upgrading
   # Enabling them is safe even if a failure happens according to the Notes in https://www.postgresql.org/docs/18/app-pgchecksums.html
-  if [[ $PGVERSION == 18 ]]; then
+  if [[ $PGVERSION -ge 18 ]]; then
     "$bindir/pg_checksums" --pgdata "$data" --enable --progress
   fi
 
