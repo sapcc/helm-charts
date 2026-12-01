@@ -5,7 +5,8 @@ carries per-source S3 credentials.
 {{- define "sync.configmap" -}}
 {{- $g := .root.Values.global -}}
 {{- $region := $g.region -}}
-{{- $awsRegion := required "missing AWS region" (dig "mariadb" "backup_v2" "aws" "region" "" $g) -}}
+{{- $awsRegion := dig "mariadb" "backup_v2" "aws" "region" "" $g -}}
+{{- $awsEnabled := and (dig "mariadb" "backup_v2" "aws" "enabled" true $g) (ne $awsRegion "") -}}
 {{- $cephEnabled := dig "mariadb" "backup_v2" "ceph_s3" "enabled" true $g -}}
 {{- $cephTargets := dig "mariadb" "backup_v2" "ceph_s3" "targets" (list) $g -}}
 {{- $cephSseDefault := dig "mariadb" "backup_v2" "ceph_s3" "sse_customer_key" "" $g -}}
@@ -23,7 +24,9 @@ backup:
       project: "master"
       projectDomain: "ccadmin"
 {{- end }}
+{{- if or $awsEnabled (and $cephEnabled (gt (len $cephTargets) 0)) }}
   s3:
+{{- if $awsEnabled }}
     - name: aws-{{ $awsRegion }}
       region: {{ $awsRegion }}
       bucketName: "mariadb-backup-{{ $region }}"
@@ -31,6 +34,7 @@ backup:
       awsSecretAccessKey: {{ required "missing AWS Secret Access Key" $g.backup_v2.aws_secret_access_key | quote }}
       sseCustomerAlgorithm: "AES256"
       sseCustomerKey: {{ required "missing AWS S3 SSE Customer Key" (dig "mariadb" "backup_v2" "aws" "sse_customer_key" "" $g) | quote }}
+{{- end }}
 {{- if $cephEnabled }}
 {{- range $t := $cephTargets }}
 {{- $tRegion := default $region $t.region }}
@@ -46,6 +50,7 @@ backup:
 {{- if $sseKey }}
       sseCustomerAlgorithm: "AES256"
       sseCustomerKey: {{ $sseKey | quote }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}
