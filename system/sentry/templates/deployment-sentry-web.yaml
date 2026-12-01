@@ -13,6 +13,11 @@ spec:
   revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
   strategy:
     type: {{ .Values.sentry.web.strategyType }}
+    {{- if eq .Values.sentry.web.strategyType "RollingUpdate" }}
+    rollingUpdate:
+      maxUnavailable: {{ .Values.sentry.web.maxUnavailable }}
+      maxSurge: {{ .Values.sentry.web.maxSurge }}
+    {{- end }}
   selector:
     matchLabels:
         app: {{ template "sentry.fullname" . }}
@@ -27,6 +32,7 @@ spec:
         checksum/configYml: {{ .Values.config.configYml | toYaml | toString | sha256sum }}
         checksum/sentryConfPy: {{ .Values.config.sentryConfPy | sha256sum }}
         checksum/config.yaml: {{ include (print $.Template.BasePath "/configmap-sentry.yaml") . | sha256sum }}
+        secret.reloader.stakater.com/reload: "{{ template "sentry.fullname" . }}{{- if .Values.github.existingSecret }},{{ .Values.github.existingSecret }}{{- end }}"
         {{- if .Values.sentry.web.annotations }}
 {{ toYaml .Values.sentry.web.annotations | indent 8 }}
         {{- end }}
