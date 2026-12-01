@@ -26,6 +26,8 @@
   value: {{ quote $.Values.pricelist.dryrun }}
 - name: PRICELIST_REGIONS
   value: {{ quote $.Values.orbitus.regions }}
+- name: PRICELIST_KNOWN_REGIONS
+  value: {{ quote $.Values.pricelist.known_regions }}
 - name: PRICELIST_CONFIG_PATH
   value: /pricelist-data
 - name: ORBITUS_OSLO_POLICY_PATH
