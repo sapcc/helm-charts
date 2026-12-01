@@ -190,7 +190,9 @@ clusterConfig:
 #    step's position in this list and from which steps a model has parameters: data for.
 #    A model needing a genuinely different step shape (extra/fewer steps, different
 #    versionKey/settingsKey wiring) for some of its cluster types defines its own named Workflow
-#    variant (e.g. workflowSciSettings below) and references it from a rollouts.types rule (3).
+#    variant and references it from a rollouts.types rule (3). Different DATA for the same steps
+#    (another version, settings file, firmware params) needs no variant: a rule's overrides: block
+#    (shaped like parameters:) replaces just those values for that rule - see (3).
 #    A step definition may additionally set these 3 OPTIONAL manual-override fields - all pure
 #    rendering/selection control.
 #      setMetadataName: replaces the auto-computed "<vendor>-<model>" resource name outright - a
@@ -215,7 +217,10 @@ clusterConfig:
 #
 # 3) rollouts.types: — WORKFLOW/SERVER SELECTION, keyed by cluster type. Maps every known cluster
 #    type to a LIST OF RULES, each shaped
-#    { filter?: { include?: { models?, resources?, servers? }, exclude?: { models?, resources?, servers? } }, workflow }:
+#    { filter?: { include?: { models?, resources?, servers? }, exclude?: { models?, resources?, servers? } }, workflow, overrides? }:
+#    "overrides" (optional) has the shape of parameters: (<vendor>.<model>.<bmc|bios|firmware>.<versions|settings|params>.<key>)
+#    and is merged over parameters for THIS rule only and only for the vendor/model it names - the
+#    rule renders the same Workflow with different data (see README, "Rule overrides").
 #      defaultRollouts.types.<clusterType>  - chart default catalog (below) - every cluster type
 #                                              this chart knows about, used whenever a cluster
 #                                              hasn't overridden rollouts:
@@ -308,16 +313,14 @@ workflow: &workflow
     kind: FirmwareUpdateSet
     paramsKey: firmware.params.defaultVersion
 
-# workflowSciSettings: used by parameters.hpe.proliant-dl560-gen11's rollouts.types override for
-# sci-*/cc-ironcore cluster types - its ONLY real difference from Workflow is bios-settings reading
-# bios.settings.sciSettings instead of bios.settings.defaultSettings, so it's a sparse,
-# single-step Workflow (same UC13 pattern as workflowR770NicSlot10 below) rather than a full
-# duplicate of every step - bmc-settings/bmc-version/bios-version/firmware for this model are
-# covered uniformly by the shared *workflow instead (see defaultRollouts.types' exclude.resources/
-# include.resources rule pair), so there's only ever ONE copy of those steps to keep in sync.
-# readinessGatesOverride matches what the full Workflow's cascade computes for this step (order 5,
-# nearest preceding step with data = bmc-settings at order 4) - this sparse Workflow has no
-# preceding step of its own to auto-cascade from.
+# workflowSciSettings: the older, still fully supported alternative to the rule overrides: block
+# that defaultRollouts.types now uses for the same purpose (see below). It stays defined, together
+# with parameters.hpe.proliant-dl560-gen11's bios.settings.sciSettings, because cluster override
+# files reference "{{ .Values.workflowSciSettings | toYaml }}" (it needs no rule overrides: support).
+# Its ONLY difference from Workflow is
+# bios-settings reading bios.settings.sciSettings instead of bios.settings.defaultSettings, as a
+# sparse, single-step Workflow; readinessGatesOverride matches what the full Workflow's cascade
+# computes for this step (order 5, nearest preceding step with data = bmc-settings at order 4).
 workflowSciSettings: &workflowSciSettings
   biosSettings:
     order: 5
@@ -346,8 +349,10 @@ workflowSciSettings: &workflowSciSettings
 #
 # sci-k8s-*/cc-ironcore each have TWO rules: the default Workflow covers every model uniformly
 # (including proliant-dl560-gen11's bmc-settings/bmc-version/bios-version/firmware), except its own
-# BIOSSettingsSet is excluded for just proliant-dl560-gen11 - workflowSciSettings (sparse,
-# FastFaultTolerantADDDC bios-settings only) covers that one step instead - cc-kvm-compute uses the
+# BIOSSettingsSet is excluded for just proliant-dl560-gen11 - a second rule renders only that kind,
+# from the SAME Workflow, with overrides: replacing bios.settings.defaultSettings by the
+# FastFaultTolerantADDDC file (overrides: is shaped like parameters: and merged over it for that
+# rule only; gates/order/completion type stay those of the shared Workflow) - cc-kvm-compute uses the
 # default Workflow (AdvancedEcc bios settings) for every model, proliant-dl560-gen11 included, so it
 # only needs one rule.
 defaultRollouts:
@@ -361,27 +366,37 @@ defaultRollouts:
             resources: [BIOSSettingsSet]
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: &hpeDl560SciOverrides
+          hpe:
+            proliant-dl560-gen11:
+              bios:
+                settings:
+                  defaultSettings: hpe-dl560-gen11-sci.yaml
     sci-k8s-management:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     sci-k8s-runtime:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     sci-k8s-storage:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     cc-ironcore:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     sci-k8s-edmz:
       - workflow: *workflow
 
@@ -698,7 +713,7 @@ parameters:
     # Shared by all proliant-dl560-gen11 cluster types: cc-kvm-compute uses AdvancedEcc (global
     # default Workflow + bios.settings.defaultSettings); sci-k8s-*/cc-ironcore use
     # FastFaultTolerantADDDC (routed via defaultRollouts.types' per-clusterType include.models rules
-    # above -> workflowSciSettings -> bios.settings.sciSettings). No rollouts: key needed here -
+    # above -> overrides: bios.settings.defaultSettings). No rollouts: key needed here -
     # parameters: has no "rollouts" field at all; the routing lives entirely in defaultRollouts.types.
     proliant-dl560-gen11:
       bmc:

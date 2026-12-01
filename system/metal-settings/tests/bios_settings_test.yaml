@@ -386,3 +386,45 @@ tests:
           value: node004-bb098
 
 
+
+  #############################################################################
+  # RULE OVERRIDES - a map override merges into a bare settings file name entry.
+  #############################################################################
+
+  - it: should apply a rule's settingsContent override to just the carved-out server
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BIOSSettingsSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [poweredge-r660], resources: [BIOSSettingsSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              dell:
+                poweredge-r660:
+                  bios:
+                    settings:
+                      defaultSettings:
+                        settingsContent: "settingsFlow:\n- name: custom\n  priority: 1\n  settings:\n    Foo: Bar\n"
+                        setMetadataName: dell-r660-custom
+    asserts:
+      - equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [nodeA]}
+        documentSelector:
+          path: metadata.name
+          value: dell-r660-custom-cc-kvm-compute
+      - equal:
+          path: spec.biosSettingsTemplate.settingsFlow[0].name
+          value: custom
+        documentSelector:
+          path: metadata.name
+          value: dell-r660-custom-cc-kvm-compute
+      - equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [nodeA]}
+        documentSelector:
+          path: metadata.name
+          value: dell-poweredge-r660-cc-kvm-compute
