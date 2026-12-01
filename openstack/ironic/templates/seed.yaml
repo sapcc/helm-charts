@@ -692,6 +692,9 @@ spec:
     - name: '{{ $username | include "resolve_secret" }}'
       description: Ironic Service
       password: '{{ $password | include "resolve_secret" }}'
+      {{- if $userValue.deleted }}
+      deleted: {{ $userValue.deleted }}
+      {{- end }}
       role_assignments:
       - project: service
         role: service
@@ -721,8 +724,10 @@ spec:
       - user: ipmi_exporter@Default
         role: cloud_compute_admin
       {{- range $_, $userValue := $.Values.service_users.users }}
+      {{- if not $userValue.deleted }}
       - user: '{{ $userValue.username | include "resolve_secret" }}@Default'
         role: objectstore_admin
+      {{- end }}
       {{- end }}
     {{- end }}
     groups:
