@@ -1,23 +1,54 @@
 {{/*
-Create the config map content for sync pod
+Create the config content for the sync pod. Rendered into a Secret because it
+carries per-source S3 credentials.
 */}}
 {{- define "sync.configmap" -}}
-region: {{ .root.Values.global.region }}
+{{- $g := .root.Values.global -}}
+{{- $region := $g.region -}}
+{{- $awsRegion := required "missing AWS region" (dig "mariadb" "backup_v2" "aws" "region" "" $g) -}}
+{{- $cephEnabled := dig "mariadb" "backup_v2" "ceph_s3" "enabled" true $g -}}
+{{- $cephTargets := dig "mariadb" "backup_v2" "ceph_s3" "targets" (list) $g -}}
+{{- $cephSseDefault := dig "mariadb" "backup_v2" "ceph_s3" "sse_customer_key" "" $g -}}
+region: {{ $region }}
 loglevel: "info"
 backup:
   service: "{{ .backup.name }}"
+{{- if .root.Values.metisSync.swift.enabled }}
   swift:
-    container: "mariadb-backup-{{ .root.Values.global.region }}"
+    container: "mariadb-backup-{{ $region }}"
     creds:
-      identityEndpoint:  "https://identity-3.{{ .root.Values.global.region }}.cloud.sap/v3"
+      identityEndpoint:  "https://identity-3.{{ $region }}.cloud.sap/v3"
       user: "db_backup"
       userDomain: "Default"
       project: "master"
       projectDomain: "ccadmin"
+{{- end }}
   s3:
-    sseCustomerAlgorithm: "AES256"
-    region: {{ required "missing AWS region" .root.Values.global.mariadb.backup_v2.aws.region }}
-    bucketName: "mariadb-backup-{{ .root.Values.global.region }}"
+    - name: aws-{{ $awsRegion }}
+      region: {{ $awsRegion }}
+      bucketName: "mariadb-backup-{{ $region }}"
+      awsAccessKeyID: {{ required "missing AWS Access Key ID" $g.backup_v2.aws_access_key_id | quote }}
+      awsSecretAccessKey: {{ required "missing AWS Secret Access Key" $g.backup_v2.aws_secret_access_key | quote }}
+      sseCustomerAlgorithm: "AES256"
+      sseCustomerKey: {{ required "missing AWS S3 SSE Customer Key" (dig "mariadb" "backup_v2" "aws" "sse_customer_key" "" $g) | quote }}
+{{- if $cephEnabled }}
+{{- range $t := $cephTargets }}
+{{- $tRegion := default $region $t.region }}
+    - name: {{ default (printf "ceph-%s" $tRegion) $t.name }}
+      endpoint: {{ required "ceph_s3 target requires endpoint" $t.endpoint | quote }}
+      usePathStyle: {{ if hasKey $t "force_path_style" }}{{ $t.force_path_style }}{{ else }}true{{ end }}
+      region: {{ $tRegion }}
+      bucketName: {{ $t.bucket_name | default (printf "mariadb-backup-%s" $region) | quote }}
+      awsAccessKeyID: {{ required "ceph_s3 target requires aws_access_key_id" $t.aws_access_key_id | quote }}
+      awsSecretAccessKey: {{ required "ceph_s3 target requires aws_secret_access_key" $t.aws_secret_access_key | quote }}
+{{- $sseKey := $cephSseDefault }}
+{{- if hasKey $t "sse_customer_key" }}{{ $sseKey = $t.sse_customer_key }}{{ end }}
+{{- if $sseKey }}
+      sseCustomerAlgorithm: "AES256"
+      sseCustomerKey: {{ $sseKey | quote }}
+{{- end }}
+{{- end }}
+{{- end }}
 replication:
   sourceDB:
     host: "{{ .backup.name }}-mariadb.{{ .backup.namespace }}"
