@@ -1,0 +1,28 @@
+{{- /*
+Self-templated namespace carrying the gardener.cloud/role label.
+
+etcd-druid creates the manila-etcd ServiceAccount with automountServiceAccountToken=false
+(operator runs disableEtcdServiceAccountAutomount=true, hardcoded in gardener and reconciled
+by GRM). The compensating GRM projected-token-mount webhook only injects the token in
+namespaces labeled gardener.cloud/role (Exists). Without it, the etcd backup-restore sidecar
+has no SA token and crashloops ("no configuration has been provided").
+
+Labeling the whole shared app namespace (e.g. monsoon3) would subject all its workloads to
+GRM's mutating webhooks, so the manila release instead runs in its own namespace that carries
+the label. --create-namespace cannot apply labels, which is why the namespace is templated here.
+
+Guarded by a Release.Namespace check so the label is only asserted when manila is deployed
+into its dedicated namespace. The namespace must already exist for the release to install into
+it (create it once out-of-band / via --create-namespace on first deploy); this resource then
+owns/maintains the label on subsequent upgrades.
+*/ -}}
+{{- if eq .Release.Namespace "manila" }}
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ .Release.Namespace }}
+  labels:
+    gardener.cloud/role: project
+    project.gardener.cloud/name: manila
+{{- end }}

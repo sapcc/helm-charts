@@ -30,6 +30,28 @@ Define the Manila dependency services for kubernetes-entrypoint init container
   {{- .Release.Name }}-memcached
 {{- end }}
 
+{{/*
+Keystone / Neutron endpoint host overrides.
+
+These shadow the shared openstack/utils helpers (which build the host from svc_fqdn =
+.Release.Namespace). The manila release runs in its own namespace (e.g. "manila") so GRM can
+inject the etcd SA token, but keystone and neutron stay in "monsoon3". Pinning the namespace
+segment to monsoon3 here keeps manila pointing at the real keystone/neutron services instead
+of resolving them in manila's own namespace (which would NXDOMAIN).
+
+Precedent: designate / designate-nanny similarly redefine keystone_api_endpoint_host_public.
+The hostname is built the same way utils' svc_fqdn does, but with the namespace fixed to
+monsoon3 rather than .Release.Namespace.
+*/}}
+{{- define "manila.cross_namespace" -}}monsoon3{{- end -}}
+{{- define "keystone_api_endpoint_host_internal" -}}
+keystone.{{ include "manila.cross_namespace" . }}.svc.{{ .Values.global.clusterDNSSearchDomain | required "missing value for .Values.global.clusterDNSSearchDomain" }}
+{{- end -}}
+{{- define "neutron_api_endpoint_host_internal" -}}
+neutron-server.{{ include "manila.cross_namespace" . }}.svc.{{ .Values.global.clusterDNSSearchDomain | required "missing value for .Values.global.clusterDNSSearchDomain" }}
+{{- end -}}
+
+
 {{- define "job_name" }}
   {{- $name := index . 1 }}
   {{- with index . 0 }}

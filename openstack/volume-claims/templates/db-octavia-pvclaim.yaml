@@ -1,3 +1,4 @@
+{{- if include "volume-claims.render" (list . "db-octavia-pvclaim") }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -13,3 +14,4 @@ spec:
     requests:
       {{- $region := .Values.global.region | required ".Values.global.region missing" }}
       storage: {{ if $region | regexMatch "^(?:ap-sa-2)$" -}} 50Gi {{- else -}} 10Gi {{- end }}
+{{- end }}
