@@ -507,6 +507,16 @@ Common Sentry environment variables
 - name: GOOGLE_APPLICATION_CREDENTIALS
   value: /var/run/secrets/google/{{ .Values.filestore.gcs.credentialsFile }}
 {{- end }}
+{{- if .Values.mail.username }}
+- name: SENTRY_EMAIL_USERNAME
+  value: {{ .Values.mail.username | quote }}
+{{- else if .Values.mail.existingSecret }}
+- name: SENTRY_EMAIL_USERNAME
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.mail.existingSecret }}
+      key: {{ default "mail-username" .Values.mail.existingSecretUsernameKey }}
+{{- end }}
 {{- if .Values.mail.password }}
 - name: SENTRY_EMAIL_PASSWORD
   value: {{ .Values.mail.password | quote }}
