@@ -1,0 +1,20 @@
+{{- if .Values.nginx.enabled }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ template "sentry.fullname" . }}-nginx
+  labels:
+    app: {{ template "sentry.fullname" . }}-nginx
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}"
+    release: "{{ .Release.Name }}"
+    heritage: "{{ .Release.Service }}"
+spec:
+  type: {{ .Values.nginx.service.type }}
+  ports:
+  - port: {{ .Values.nginx.service.ports.http }}
+    targetPort: {{ template "nginx.port" . }}
+    name: http
+  selector:
+    app: {{ template "sentry.fullname" . }}
+    role: nginx
+{{- end }}
