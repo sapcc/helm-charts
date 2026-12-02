@@ -39,6 +39,75 @@ settingsFlow:
     # cc.$(Region).cloud.sap → e.g. "cc.qa-de-1.cloud.sap"
     NIC.1.DNSDomainName: "cc.$(Region).cloud.sap"
     SysLog.1.Server1: "$(SyslogServer)"
+{{- if .Values.parameters.dell.activeDirectory.adEnabled }}
+# iDRAC 9: cert POST must precede the ActiveDirectory attribute PATCH.
+- name: adCert
+  priority: 20
+  settings:
+    # DigiCert Global Root G2 — valid until 2038-01-15.
+    "POST /redfish/v1/AccountService/ActiveDirectory/Certificates": >-
+      {"CertificateType":"PEM","CertificateString":"$(AdCACert)"}
+- name: adSettings
+  priority: 30
+  settings:
+    ActiveDirectory.1.Enable: "Enabled"
+    ActiveDirectory.1.CertValidationEnable: "Enabled"
+    ActiveDirectory.1.SSOEnable: "Disabled"
+    ActiveDirectory.1.AuthTimeout: "120"
+    ActiveDirectory.1.DCLookupEnable: "Disabled"
+    ActiveDirectory.1.GCLookupEnable: "Disabled"
+    ActiveDirectory.1.Schema: "Standard Schema"
+    ActiveDirectory.1.DomainController1: "{{ required "parameters.dell.activeDirectory.adDomainController must be set when adEnabled is true" .Values.parameters.dell.activeDirectory.adDomainController }}"
+    ActiveDirectory.1.DomainController2: ""
+    ActiveDirectory.1.DomainController3: ""
+    ActiveDirectory.1.RacDomain: "{{ required "parameters.dell.activeDirectory.adRacDomain must be set when adEnabled is true" .Values.parameters.dell.activeDirectory.adRacDomain }}"
+    UserDomain.1.Name: "{{ required "parameters.dell.activeDirectory.adRacDomain must be set when adEnabled is true" .Values.parameters.dell.activeDirectory.adRacDomain }}"
+    ADGroup.1.Name: "{{ required "parameters.dell.activeDirectory.adGroup1 must be set when adEnabled is true" .Values.parameters.dell.activeDirectory.adGroup1 }}"
+    ADGroup.1.Domain: "{{ required "parameters.dell.activeDirectory.adRacDomain must be set when adEnabled is true" .Values.parameters.dell.activeDirectory.adRacDomain }}"
+    ADGroup.1.Privilege: "511"
+    ADGroup.2.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup2 }}"
+    ADGroup.2.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup2 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.2.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup2 }}511{{ else }}0{{ end }}"
+    ADGroup.3.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup3 }}"
+    ADGroup.3.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup3 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.3.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup3 }}511{{ else }}0{{ end }}"
+    ADGroup.4.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup4 }}"
+    ADGroup.4.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup4 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.4.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup4 }}511{{ else }}0{{ end }}"
+    ADGroup.5.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup5 }}"
+    ADGroup.5.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup5 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.5.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup5 }}511{{ else }}0{{ end }}"
+    ADGroup.6.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup6 }}"
+    ADGroup.6.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup6 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.6.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup6 }}511{{ else }}0{{ end }}"
+    ADGroup.7.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup7 }}"
+    ADGroup.7.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup7 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.7.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup7 }}511{{ else }}0{{ end }}"
+    ADGroup.8.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup8 }}"
+    ADGroup.8.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup8 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.8.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup8 }}511{{ else }}0{{ end }}"
+    ADGroup.9.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup9 }}"
+    ADGroup.9.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup9 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.9.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup9 }}511{{ else }}0{{ end }}"
+    ADGroup.10.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup10 }}"
+    ADGroup.10.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup10 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.10.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup10 }}511{{ else }}0{{ end }}"
+    ADGroup.11.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup11 }}"
+    ADGroup.11.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup11 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.11.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup11 }}511{{ else }}0{{ end }}"
+    ADGroup.12.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup12 }}"
+    ADGroup.12.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup12 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.12.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup12 }}511{{ else }}0{{ end }}"
+    ADGroup.13.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup13 }}"
+    ADGroup.13.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup13 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.13.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup13 }}511{{ else }}0{{ end }}"
+    ADGroup.14.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup14 }}"
+    ADGroup.14.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup14 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.14.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup14 }}511{{ else }}0{{ end }}"
+    ADGroup.15.Name: "{{ .Values.parameters.dell.activeDirectory.adGroup15 }}"
+    ADGroup.15.Domain: "{{ if .Values.parameters.dell.activeDirectory.adGroup15 }}{{ .Values.parameters.dell.activeDirectory.adRacDomain }}{{ end }}"
+    ADGroup.15.Privilege: "{{ if .Values.parameters.dell.activeDirectory.adGroup15 }}511{{ else }}0{{ end }}"
+{{- end }}
 variables:
   # BmcName: resolved from the BMCSettings object itself — used as the name for all objectFieldRef lookups below.
   - key: BmcName
@@ -73,3 +142,12 @@ variables:
         name: {{ .Values.clusterConfig.configMapName }}
         namespace: {{ .Values.clusterConfig.managedNamespace }}
         key: syslogServer
+  # AdCACert: PEM CA cert for LDAPS — populated into the ConfigMap per-cluster via kube-secret.
+  {{- if .Values.parameters.dell.activeDirectory.adEnabled }}
+  - key: AdCACert
+    valueFrom:
+      configMapKeyRef:
+        name: {{ .Values.clusterConfig.configMapName }}
+        namespace: {{ .Values.clusterConfig.managedNamespace }}
+        key: adCACert
+  {{- end }}

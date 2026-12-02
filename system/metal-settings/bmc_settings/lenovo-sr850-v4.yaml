@@ -28,9 +28,133 @@ settingsFlow:
     "PATCH /redfish/v1/Managers/1/EthernetInterfaces/NIC": '{"Oem": {"Lenovo": {"IPv6Enabled": false}}, "HostName": "$(BmcName)"}'
     # DNS: static servers, disable DDNS
     "PATCH /redfish/v1/Managers/1/NetworkProtocol/Oem/Lenovo/DNS": '{"IPv4Address1": "147.204.9.200", "IPv4Address2": "147.204.9.201", "DNSEnable": true, "PreferredAddresstype": "IPv4", "DDNS": [{"DomainNameSource": "DHCP", "DDNSEnable": false}]}'
+{{- if .Values.parameters.lenovo.activeDirectory.adEnabled }}
+# Same 4-priority approach as lenovo-default.yaml — GroupProfiles/Supervisor not validated on XCC3.
+# If XCC3 rejects GroupProfiles, switch adGroups to RemoteRoleMapping/Administrator.
+- name: adCert
+  priority: 20
+  settings:
+    # DigiCert Global Root G2 — valid until 2038-01-15.
+    "POST /redfish/v1/AccountService/LDAP/Certificates": >-
+      {"CertificateType":"PEM","CertificateString":"$(AdCACert)"}
+- name: adLdapClient
+  priority: 30
+  settings:
+    "PATCH /redfish/v1/Managers/1/NetworkProtocol/Oem/Lenovo/LDAPClient": >-
+      {"Authorization":"Locally","LDAPServers":{"Method":"Pre_Configured"},"BindingMethod":{"Method":"Login"}}
+- name: adAccountService
+  priority: 40
+  settings:
+    "PATCH /redfish/v1/AccountService": >-
+      {"LDAP":{"ServiceEnabled":true,"ServiceAddresses":["{{ required "parameters.lenovo.activeDirectory.adDomainController must be set when adEnabled is true" .Values.parameters.lenovo.activeDirectory.adDomainController }}:636"],"LDAPService":{"SearchSettings":{"BaseDistinguishedNames":["{{ required "parameters.lenovo.activeDirectory.adRacDomain must be set when adEnabled is true" .Values.parameters.lenovo.activeDirectory.adRacDomain | splitList "." | join ",DC=" | printf "DC=%s" }}"],"UsernameAttribute":"sAMAccountName"}}}}
+- name: adGroups
+  priority: 50
+  settings:
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group1": >-
+      {"Privilege":["Supervisor"],"GroupName":"{{ required "parameters.lenovo.activeDirectory.adGroup1 must be set when adEnabled is true" .Values.parameters.lenovo.activeDirectory.adGroup1 }}"}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group2": >-
+      {{ if .Values.parameters.lenovo.activeDirectory.adGroup2 -}}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup2 }}"}
+      {{- else -}}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group3": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup3 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup3 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group4": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup4 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup4 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group5": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup5 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup5 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group6": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup6 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup6 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group7": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup7 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup7 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group8": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup8 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup8 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group9": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup9 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup9 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group10": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup10 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup10 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group11": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup11 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup11 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group12": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup12 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup12 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group13": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup13 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup13 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group14": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup14 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup14 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group15": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup15 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup15 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+    "PATCH /redfish/v1/AccountService/Oem/Lenovo/GroupProfiles/Group16": >-
+      {{- if .Values.parameters.lenovo.activeDirectory.adGroup16 }}
+      {"Privilege":["Supervisor"],"GroupName":"{{ .Values.parameters.lenovo.activeDirectory.adGroup16 }}"}
+      {{- else }}
+      {"Privilege":[],"GroupName":""}
+      {{- end }}
+{{- end }}
 variables:
   # BmcName: resolved from the BMCSettings object itself.
   - key: BmcName
     valueFrom:
       fieldRef:
         fieldPath: spec.bmcRef.name
+  # AdCACert: PEM CA cert for LDAPS — populated into the ConfigMap per-cluster via kube-secret.
+  {{- if .Values.parameters.lenovo.activeDirectory.adEnabled }}
+  - key: AdCACert
+    valueFrom:
+      configMapKeyRef:
+        name: {{ .Values.clusterConfig.configMapName }}
+        namespace: {{ .Values.clusterConfig.managedNamespace }}
+        key: adCACert
+  {{- end }}
