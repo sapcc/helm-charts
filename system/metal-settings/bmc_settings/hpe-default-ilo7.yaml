@@ -42,6 +42,20 @@ settingsFlow:
     "PATCH /redfish/v1/Managers/1/SecurityService": '{"SecurityState": "SecureStandard"}'
     # ServerFQDN — $(NodeName)r-$(BB) resolved at reconcile time from BMC labels (e.g. "node001r-bb098")
     "PATCH /redfish/v1/systems/1": '{"Oem": {"Hpe": {"ServerFQDN": "$(NodeName)r-$(BB)"}}}'
+{{- if .Values.parameters.hpe.activeDirectory.adEnabled }}
+# iLO 7: LdapServerPort is read-only; port must be embedded in ServiceAddresses as "host:636".
+- name: adCert
+  priority: 20
+  settings:
+    # DigiCert Global Root G2 — valid until 2038-01-15.
+    "POST /redfish/v1/AccountService/ExternalAccountProviders/LDAP/Certificates/": >-
+      {"CertificateType":"PEM","CertificateString":"$(AdCACert)"}
+- name: adLdap
+  priority: 30
+  settings:
+    "PATCH /redfish/v1/AccountService": >-
+      {"Oem":{"Hpe":{"DirectorySettings":{"LdapAuthenticationMode":"DefaultSchema"}}},"LDAP":{"ServiceEnabled":true,"ServiceAddresses":["{{ required "parameters.hpe.activeDirectory.adDomainController must be set when adEnabled is true" .Values.parameters.hpe.activeDirectory.adDomainController }}:636"],"RemoteRoleMapping":[{"RemoteGroup":"{{ required "parameters.hpe.activeDirectory.adGroup1 must be set when adEnabled is true" .Values.parameters.hpe.activeDirectory.adGroup1 }}","LocalRole":"Administrator"}{{ if .Values.parameters.hpe.activeDirectory.adGroup2 }},{"RemoteGroup":"{{ .Values.parameters.hpe.activeDirectory.adGroup2 }}","LocalRole":"Administrator"}{{ end }}{{ if .Values.parameters.hpe.activeDirectory.adGroupMonitoring }},{"RemoteGroup":"{{ .Values.parameters.hpe.activeDirectory.adGroupMonitoring }}","LocalRole":"Administrator"}{{ end }}]}}
+{{- end }}
 variables:
   # BmcName: resolved from the BMCSettings object itself — used as the name for objectFieldRef lookups below.
   - key: BmcName
@@ -70,6 +84,15 @@ variables:
         name: {{ .Values.clusterConfig.configMapName }}
         namespace: {{ .Values.clusterConfig.managedNamespace }}
         key: syslogServer
+  {{- end }}
+  # AdCACert: PEM CA cert for LDAPS — populated into the ConfigMap per-cluster via kube-secret.
+  {{- if .Values.parameters.hpe.activeDirectory.adEnabled }}
+  - key: AdCACert
+    valueFrom:
+      configMapKeyRef:
+        name: {{ .Values.clusterConfig.configMapName }}
+        namespace: {{ .Values.clusterConfig.managedNamespace }}
+        key: adCACert
   {{- end }}
   # LicenseKey: iLO license fetched at reconcile time — secret name configured via Helm values.
   {{- if .Values.clusterConfig.hpeLicenseSecretName }}
