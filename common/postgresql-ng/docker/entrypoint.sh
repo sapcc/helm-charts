@@ -104,7 +104,11 @@ export PGPASSWORD
 
 # create the database if the version file is missing. This is also required when running pg_upgrade.
 if [[ ! -e $PGDATA/PG_VERSION ]]; then
-  initdb --username="$PGUSER" --pwfile=<(printf "%s\n" "$PGPASSWORD") -c "shared_preload_libraries=$SHARED_PRELOAD_LIBRARIES"
+  if [[ $PGVERSION -ge 17 ]]; then
+    initdb --username="$PGUSER" --pwfile=<(printf "%s\n" "$PGPASSWORD") -c "shared_preload_libraries=$SHARED_PRELOAD_LIBRARIES"
+  else
+    initdb --username="$PGUSER" --pwfile=<(printf "%s\n" "$PGPASSWORD")
+  fi
 fi
 
 # check for older postgres databases and upgrade from them if possible
