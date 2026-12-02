@@ -72,3 +72,7 @@
   value: {{ .Values.sso_precheck_enabled | quote }}  
 - name: IS_KEPPEL_SWIFT_REGION
   value: {{ .Values.is_keppel_swift_region | quote}}
+- name: FEDERATION_WEBSSO_URL_TEMPLATE
+  value: {{ .Values.federation_websso_url_template | quote }}
+
+  
