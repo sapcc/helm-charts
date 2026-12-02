@@ -5,6 +5,9 @@ metadata:
   name: {{ .Release.Name }}
 data:
   named.conf: |
+     {{- if .Values.private_dns.enabled }}
+     include "/etc/bind/named.conf.tls";
+     {{- end }}
      options {
       server-id "{{ .Values.name }}.{{ .Values.global.region }}";
       directory "/var/lib/bind";
@@ -21,6 +24,10 @@ data:
       {{- if .Values.also_notify }}
       notify yes;
       also-notify { {{ range .Values.also_notify }} {{ . }}; {{ end }} };
+      {{- end }}
+
+      {{- if .Values.private_dns.enabled }}
+      listen-on port 853 tls private-dns-tls { any; };
       {{- end }}
 
       request-ixfr no;
