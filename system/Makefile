@@ -182,17 +182,7 @@ build-metal-operator-remote:
 		yq eval '(select(.kind == "CustomResourceDefinition") | .metadata.labels."metal-operator-remote-webhook-injector") = "true"' - | \
 		yq eval '(select(.kind == "CustomResourceDefinition") | .metadata.labels."clusterctl.cluster.x-k8s.io") = ""' - \
 		> metal-operator-remote/managedresources/crds-and-rbac.yaml
-	# Wrap cert-manager resources (Certificate, Issuer) in a conditional so they are only applied
-	# to shoot clusters that have cert-manager installed (certManager.enabled=true).
-	@python3 -c "
-import re
-text = open('metal-operator-remote/managedresources/crds-and-rbac.yaml').read()
-m = re.search(r'\n(# Source: metal-operator/templates/cert-manager/)', text)
-if m:
-    idx = m.start() + 1
-    text = text[:idx] + '{{- if .Values.certManager.enabled }}\n' + text[idx:].rstrip('\n') + '\n{{- end }}\n'
-    open('metal-operator-remote/managedresources/crds-and-rbac.yaml', 'w').write(text)
-"
+
 	# Patch upstream's Deployment: add webhook-injector sidecar, restore dns-record-template/ignition volumes (macdb unused, omitted), fix its extraVolume* nindent bug, and localize named-template includes.
 	@tar -xzf metal-operator-remote/charts/metal-operator*.tgz -O metal-operator/templates/manager/manager.yaml | \
 		$(SED) \
