@@ -21,7 +21,6 @@ groups:
       service: logs
       severity: info
       support_group: observability
-      tier: k8s
     annotations:
       summary: logstash-audit-external kube-api output is reporting delivery failures
       description: 'logstash-audit-external pod {{ $labels.instance }} has recorded {{ $value | humanize }} output delivery failures on the kube-api output in the last 10 minutes. This indicates events are being dropped before reaching Octobus. Check the pod logs for HTTP errors or connection issues to the downstream endpoint.'
@@ -33,7 +32,6 @@ groups:
       service: logs
       severity: info
       support_group: observability
-      tier: k8s
     annotations:
       summary: logstash-audit-external JVM old-gen heap usage above 80%
       description: 'logstash-audit-external pod {{ $labels.instance }} old-gen heap is at {{ $value | humanizePercentage }} of its maximum. Sustained pressure above 80% risks Full GC pauses that stall the pipeline workers and cause HTTP 429 responses on the kube-api input (port 1081). Consider increasing the JVM -Xmx or reducing pipeline.batch.size.'
@@ -45,7 +43,6 @@ groups:
       service: logs
       severity: warning
       support_group: observability
-      tier: k8s
     annotations:
       summary: logstash-audit-external is undergoing Full GC collections
       description: 'logstash-audit-external pod {{ $labels.instance }} is experiencing Full (old-gen) GC collections at a rate of {{ $value | humanize }}/s. Full GC pauses stop-the-world and stall pipeline workers, causing backpressure on the kube-api HTTP input that surfaces as HTTP 429 to the auditlog-forwarder and apiserver_audit_error_total spikes. Investigate heap sizing and pipeline batch configuration.'
