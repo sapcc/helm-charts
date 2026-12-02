@@ -12,3 +12,40 @@ groups:
     annotations:
       summary: A Gardener API server audit policy logs credential bodies
       description: 'logstash-audit-external removed credential-bearing request or response bodies from {{ $value | humanize }} Gardener audit events in the last 30 minutes, so an audit policy logs Secret, token or kubeconfig bodies. Find the events with `sap.cc.audit.credential_body_removed: true` in the audit index and fix that cluster''s audit policy. Where each policy lives: https://operations.global.cloud.sap/docs/container/kubernetes/infrastructure-gardener/operations/maintenance/audit-policy-locations/'
+- name: logstash-audit-external.alerts
+  rules:
+  - alert: LogstashKubeApiOutputDeliveryFailures
+    expr: increase(logstash_node_plugin_failures_total{plugin="http",plugin_id="output_kube-api"}[10m]) > 0
+    labels:
+      context: logstash-audit
+      service: kube-audit
+      severity: info
+      support_group: observability
+      tier: k8s
+    annotations:
+      summary: logstash-audit-external kube-api output is reporting delivery failures
+      description: 'logstash-audit-external pod {{ $labels.instance }} has recorded {{ $value | humanize }} output delivery failures on the kube-api output in the last 10 minutes. This indicates events are being dropped before reaching Octobus. Check the pod logs for HTTP errors or connection issues to the downstream endpoint.'
+  - alert: LogstashOldGenHeapPressure
+    expr: logstash_node_mem_pool_used_bytes{pool="old"} / logstash_node_mem_pool_max_bytes{pool="old"} > 0.80
+    for: 5m
+    labels:
+      context: logstash-audit
+      service: kube-audit
+      severity: info
+      support_group: observability
+      tier: k8s
+    annotations:
+      summary: logstash-audit-external JVM old-gen heap usage above 80%
+      description: 'logstash-audit-external pod {{ $labels.instance }} old-gen heap is at {{ $value | humanizePercentage }} of its maximum. Sustained pressure above 80% risks Full GC pauses that stall the pipeline workers and cause HTTP 429 responses on the kube-api input (port 1081). Consider increasing the JVM -Xmx or reducing pipeline.batch.size.'
+  - alert: LogstashFullGcOccurring
+    expr: rate(logstash_node_gc_collection_total{collector="old"}[10m]) > 0
+    for: 2m
+    labels:
+      context: logstash-audit
+      service: kube-audit
+      severity: warning
+      support_group: observability
+      tier: k8s
+    annotations:
+      summary: logstash-audit-external is undergoing Full GC collections
+      description: 'logstash-audit-external pod {{ $labels.instance }} is experiencing Full (old-gen) GC collections at a rate of {{ $value | humanize }}/s. Full GC pauses stop-the-world and stall pipeline workers, causing backpressure on the kube-api HTTP input that surfaces as HTTP 429 to the auditlog-forwarder and apiserver_audit_error_total spikes. Investigate heap sizing and pipeline batch configuration.'
