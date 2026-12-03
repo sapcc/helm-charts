@@ -1,4 +1,4 @@
-# Vendored copy of metal-operator-core's templates/rbac/metaldata{,-role,-rolebinding}.yaml, simplified (no rbac.namespaced/serviceAccount.enable toggles).
+# Vendored copy of metal-operator-core's templates/rbac/metaldata{,-role,-rolebinding}.yaml, simplified (no serviceAccount.enable toggles).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -11,8 +11,9 @@ metadata:
   name: {{ include "chart.resourceName" (dict "suffix" "metaldata" "context" $) }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRole
+kind: Role
 metadata:
+  namespace: {{ .Release.Namespace }}
   labels:
     app.kubernetes.io/component: metaldata
     app.kubernetes.io/managed-by: {{ .Release.Service }}
@@ -43,8 +44,9 @@ rules:
   - get
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: ClusterRoleBinding
+kind: RoleBinding
 metadata:
+  namespace: {{ .Release.Namespace }}
   labels:
     app.kubernetes.io/component: metaldata
     app.kubernetes.io/managed-by: {{ .Release.Service }}
@@ -54,7 +56,7 @@ metadata:
   name: {{ include "chart.resourceName" (dict "suffix" "metaldata-rolebinding" "context" $) }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: ClusterRole
+  kind: Role
   name: {{ include "chart.resourceName" (dict "suffix" "metaldata-role" "context" $) }}
 subjects:
 - kind: ServiceAccount
