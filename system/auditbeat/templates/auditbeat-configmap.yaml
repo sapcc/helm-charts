@@ -76,6 +76,11 @@ data:
     output.logstash:
       enabled: true
       hosts: ['${LOGSTASH_HOST:logstash}:${LOGSTASH_PORT:5044}']
+{{- if .Values.logstash.tls.enabled }}
+      ssl.enabled: true
+      ssl.certificate_authorities: ['/etc/auditbeat/logstash-tls/ca.crt']
+      ssl.verification_mode: full
+{{- end }}
 {{- end }}
 
     http:

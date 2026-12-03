@@ -5,6 +5,11 @@ metadata:
   name: {{ include "auditbeat.fullname" . }}
   labels:
     k8s-app: auditbeat
+{{- if and .Values.logstash.enabled .Values.logstash.tls.enabled }}
+  annotations:
+    # auditbeat loads the CA only at start; restart it when cert-manager renews logstash's certificate.
+    secret.reloader.stakater.com/reload: {{ .Values.logstash.tls.secret }}
+{{- end }}
 spec:
   selector:
     matchLabels:
@@ -114,7 +119,7 @@ spec:
         - name: LOGSTASH_HOST
           value: {{ .Values.logstash.host }}
         - name: LOGSTASH_PORT
-          value: "{{ .Values.logstash.port }}"
+          value: "{{ if .Values.logstash.tls.enabled }}{{ .Values.logstash.tls.port }}{{ else }}{{ .Values.logstash.port }}{{ end }}"
 {{- end }}
         - name: NODE_NAME
           valueFrom:
@@ -175,6 +180,11 @@ spec:
         - name: run-containerd
           mountPath: /run/containerd
           readOnly: true
+{{- if and .Values.logstash.enabled .Values.logstash.tls.enabled }}
+        - name: logstash-tls
+          mountPath: /etc/auditbeat/logstash-tls
+          readOnly: true
+{{- end }}
       volumes:
       - name: bin
         hostPath:
@@ -211,3 +221,12 @@ spec:
         hostPath:
           path: /run/containerd
           type: DirectoryOrCreate
+{{- if and .Values.logstash.enabled .Values.logstash.tls.enabled }}
+      # Only the CA certificate, not logstash's key.
+      - name: logstash-tls
+        secret:
+          secretName: {{ .Values.logstash.tls.secret }}
+          items:
+          - key: ca.crt
+            path: ca.crt
+{{- end }}

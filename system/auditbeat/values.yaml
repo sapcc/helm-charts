@@ -30,6 +30,15 @@ logstash:
   enabled: true
   host: logstash-audit-external-beats
   port: "5044"
+  # TLS to logstash's second beats input (audit-logs: logstash_audit_external.beats.tls),
+  # for auditbeat outside the Linkerd mesh: with auditd.socket_type multicast it runs
+  # in the host network, where Linkerd adds no proxy. auditbeat then connects to
+  # tls.port, verifies logstash's certificate against the ca.crt of the Secret
+  # tls.secret, and restarts (Reloader) when that Secret changes.
+  tls:
+    enabled: false
+    port: "5045"
+    secret: logstash-audit-external-beats-tls
 
 labels: {}
 
