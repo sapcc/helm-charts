@@ -74,6 +74,7 @@ spec:
               protocol: TCP
           command: ["/bin/bash","/audit-etc/start.sh"]
           env:
+          {{- if .Values.http.enabled }}
             - name: AUDIT_HTTP_USER
               valueFrom:
                 secretKeyRef:
@@ -84,6 +85,7 @@ spec:
                 secretKeyRef:
                   name: logstash-audit-external
                   key: audit_http_pwd
+          {{- end }}
             - name: NAMESPACE
               valueFrom:
                 fieldRef:
