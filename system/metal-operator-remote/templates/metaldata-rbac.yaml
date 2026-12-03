@@ -11,16 +11,15 @@ metadata:
   name: {{ include "chart.resourceName" (dict "suffix" "metaldata" "context" $) }}
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
+kind: ClusterRole
 metadata:
-  namespace: {{ .Release.Namespace }}
   labels:
     app.kubernetes.io/component: metaldata
     app.kubernetes.io/managed-by: {{ .Release.Service }}
     app.kubernetes.io/name: {{ include "chart.name" . }}
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
     app.kubernetes.io/instance: {{ .Release.Name }}
-  name: {{ include "chart.resourceName" (dict "suffix" "metaldata-role" "context" $) }}
+  name: {{ printf "%s-%s" (include "chart.name" .) "metaldata-role" }}
 rules:
 - apiGroups:
   - metal.ironcore.dev
@@ -44,20 +43,19 @@ rules:
   - get
 ---
 apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
+kind: ClusterRoleBinding
 metadata:
-  namespace: {{ .Release.Namespace }}
   labels:
     app.kubernetes.io/component: metaldata
     app.kubernetes.io/managed-by: {{ .Release.Service }}
     app.kubernetes.io/name: {{ include "chart.name" . }}
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
     app.kubernetes.io/instance: {{ .Release.Name }}
-  name: {{ include "chart.resourceName" (dict "suffix" "metaldata-rolebinding" "context" $) }}
+  name: {{ printf "%s-%s" (include "chart.name" .) "metaldata-rolebinding" }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: {{ include "chart.resourceName" (dict "suffix" "metaldata-role" "context" $) }}
+  kind: ClusterRole
+  name: {{ printf "%s-%s" (include "chart.name" .) "metaldata-role" }}
 subjects:
 - kind: ServiceAccount
   name: {{ include "chart.resourceName" (dict "suffix" "metaldata" "context" $) }}
