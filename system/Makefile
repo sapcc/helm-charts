@@ -1,6 +1,6 @@
 CLUSTER_API_VERSION ?= v1.14.2
 PROVIDER_METAL3_VERSION ?= v1.14.0
-PROVIDER_METAL_VERSION ?= cf12acd520aa203db28f21a326a61fddc9720b95
+PROVIDER_METAL_VERSION ?= 425185b638276ddede1ded85f672dab813ed98b5
 PROVIDER_IPAM_VERSION ?= v1.1.1
 PROVIDER_HELM ?= v0.6.4
 PROVIDER_KUBERNIKUS_VERSION ?= 9ef3fb8f8b42f5606edb5044693adf62d434d4e0
@@ -126,8 +126,25 @@ build-provider-metal:
 	@# Label CRDs so clusterctl move discovers them (IroncoreMetalMachine is a link
 	@# in the ownerRef chain IPAddressClaim -> ServerClaim -> IroncoreMetalMachine -> Machine -> Cluster)
 	@find provider-metal/crds -type f | xargs -n1 yq -i '(select(.kind == "CustomResourceDefinition") | .metadata.labels."clusterctl.cluster.x-k8s.io") = ""'
-	@yq -i '.controllerManager.manager.image.tag="$(PROVIDER_METAL_VERSION)"' provider-metal/values.yaml
+	@yq -i '.controllerManager.manager.image.tag="sha-$(shell echo $(PROVIDER_METAL_VERSION) | cut -c1-7)"' provider-metal/values.yaml
 	@yq -i '.fullnameOverride="provider-metal"' provider-metal/values.yaml
+	@yq -i '.controllerManager.strategy.type="Recreate"' provider-metal/values.yaml
+	@# Re-inject local customizations not present in upstream kustomize:
+	@# 1. Recreate strategy  2. Gardener network-policy labels (pod template only)
+	@# The label 'control-plane: controller-manager' appears twice; inject only after the second (pod template).
+	@awk '\
+		/replicas:/{print; print "  strategy:"; print "    type: {{ .Values.controllerManager.strategy.type | quote }}"; next} \
+		/control-plane: controller-manager/{n++} \
+		n==3{print; \
+		  print "        networking.gardener.cloud/to-dns: allowed"; \
+		  print "        networking.gardener.cloud/to-private-networks: allowed"; \
+		  print "        networking.gardener.cloud/to-public-networks: allowed"; \
+		  print "        networking.gardener.cloud/to-runtime-apiserver: allowed"; \
+		  print "        networking.resources.gardener.cloud/to-all-istio-ingresses-istio-ingressgateway-tcp-9443: allowed"; \
+		  print "        networking.resources.gardener.cloud/to-kube-apiserver-tcp-443: allowed"; \
+		  print "        networking.resources.gardener.cloud/to-virtual-garden-kube-apiserver-tcp-443: allowed"; \
+		  n++; next} \
+		{print}' provider-metal/templates/deployment.yaml > provider-metal/templates/deployment.yaml.tmp && mv provider-metal/templates/deployment.yaml.tmp provider-metal/templates/deployment.yaml
 
 build-provider-kubernikus:
 	$(call build-chart,provider-kubernikus,https://github.com/sapcc/cluster-api-control-plane-provider-kubernikus//config/default,$(PROVIDER_KUBERNIKUS_VERSION))
