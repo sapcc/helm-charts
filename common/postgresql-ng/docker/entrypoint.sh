@@ -104,7 +104,11 @@ export PGPASSWORD
 
 # create the database if the version file is missing. This is also required when running pg_upgrade.
 if [[ ! -e $PGDATA/PG_VERSION ]]; then
-  initdb --username="$PGUSER" --pwfile=<(printf "%s\n" "$PGPASSWORD")
+  if [[ $PGVERSION -ge 17 ]]; then
+    initdb --username="$PGUSER" --pwfile=<(printf "%s\n" "$PGPASSWORD") -c "shared_preload_libraries=$SHARED_PRELOAD_LIBRARIES"
+  else
+    initdb --username="$PGUSER" --pwfile=<(printf "%s\n" "$PGPASSWORD")
+  fi
 fi
 
 # check for older postgres databases and upgrade from them if possible
@@ -172,7 +176,7 @@ for data in $(find /var/lib/postgresql/ -mindepth 1 -maxdepth 1 -type d -not -na
 
   # PostgreSQL 18 defaults to checksums enabled and requires them when upgrading
   # Enabling them is safe even if a failure happens according to the Notes in https://www.postgresql.org/docs/18/app-pgchecksums.html
-  if [[ $PGVERSION == 18 ]]; then
+  if [[ $PGVERSION -ge 18 ]]; then
     "$bindir/pg_checksums" --pgdata "$data" --enable --progress
   fi
 

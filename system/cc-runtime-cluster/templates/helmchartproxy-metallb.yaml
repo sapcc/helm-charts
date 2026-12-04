@@ -32,4 +32,12 @@ spec:
       ignoreExcludeLB: true
       frr:
         enabled: false
+      {{- if $.Values.metallb.arpAnnounce.enabled }}
+      extraContainers:
+        - name: arp-announce
+          image: keppel.global.cloud.sap/ccloud-dockerhub-mirror/library/alpine:latest
+          securityContext:
+            privileged: true
+          command: ["sh", "-c", "echo 2 > /proc/sys/net/ipv4/conf/all/arp_announce; while true; do sleep 3600; done"]
+      {{- end }}
 {{- end }}

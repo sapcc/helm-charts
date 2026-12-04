@@ -66,9 +66,20 @@ crdVersionControl:
     biosVersionSet: "metal.ironcore.dev/v1alpha1"
     bmcVersionSet: "metal.ironcore.dev/v1alpha1"
     firmwareUpdateSet: "system.metal.ironcore.dev/v1alpha1"
+    serverReadinessRule: "metal.ironcore.dev/v1alpha1"
   features:
     readinessGates:
       enabled: false
+    # Renders one cluster-scoped ServerReadinessRule per model and cluster type that keeps new Servers
+    # tainted until the LAST rendered chain step(s) of that model have completed (see README,
+    # "Server Readiness Rules"). Requires readinessGates.enabled=true - the rule gates on the
+    # completionConditionType the chain publishes, which only exists with gates enabled.
+    serverReadiness:
+      enabled: false
+      enforcementMode: BootstrapOnly
+      taint:
+        key: metal.ironcore.dev/Uninitialized
+        effect: NoBind
     # Per-kind enable toggles + retryPolicy + serverMaintenancePolicy for the generated CRD specs.
     # serverMaintenancePolicy is passed straight through to each kind's own <kind>Template.serverMaintenancePolicy
     # field (OwnerApproval by default) - override per-kind to change who/what must approve maintenance on affected Servers.
@@ -92,6 +103,8 @@ crdVersionControl:
         maxAttempts: 5
     firmware:
       enabled: false
+      # Namespace of the generated FirmwareUpdateSets.
+      namespace: "metal-servers"
       serverMaintenancePolicy: OwnerApproval
       retryPolicy:
         maxAttempts: 5
@@ -108,7 +121,12 @@ clusterConfig:
   # In production, override via external secret management (Vault, SealedSecrets, etc.).
   hpeLicenseKey: ""
 
-  managedNamespace: "metal-servers" # Namespace where BMCSettingsSets related resources are deployed
+  managedNamespace: "metal-servers" # Namespace of the ConfigMap/Secret above
+
+  # Active Directory CA cert — populated at deploy time per region/cluster via kube-secret into
+  # the ConfigMap above (key: adCACert). Consumed at reconcile time via the AdCACert variable
+  # in bmc_settings files. Leave empty here — do NOT set it in this public repo.
+  adCACert: ""
 
 # Machine inventory: concerns kept separate, but co-located for override-ability.
 #
@@ -177,7 +195,9 @@ clusterConfig:
 #    step's position in this list and from which steps a model has parameters: data for.
 #    A model needing a genuinely different step shape (extra/fewer steps, different
 #    versionKey/settingsKey wiring) for some of its cluster types defines its own named Workflow
-#    variant (e.g. workflowSciSettings below) and references it from a rollouts.types rule (3).
+#    variant and references it from a rollouts.types rule (3). Different DATA for the same steps
+#    (another version, settings file, firmware params) needs no variant: a rule's overrides: block
+#    (shaped like parameters:) replaces just those values for that rule - see (3).
 #    A step definition may additionally set these 3 OPTIONAL manual-override fields - all pure
 #    rendering/selection control.
 #      setMetadataName: replaces the auto-computed "<vendor>-<model>" resource name outright - a
@@ -202,7 +222,10 @@ clusterConfig:
 #
 # 3) rollouts.types: — WORKFLOW/SERVER SELECTION, keyed by cluster type. Maps every known cluster
 #    type to a LIST OF RULES, each shaped
-#    { filter?: { include?: { models?, resources?, servers? }, exclude?: { models?, resources?, servers? } }, workflow }:
+#    { filter?: { include?: { models?, resources?, servers? }, exclude?: { models?, resources?, servers? } }, workflow, overrides? }:
+#    "overrides" (optional) has the shape of parameters: (<vendor>.<model>.<bmc|bios|firmware>.<versions|settings|params>.<key>)
+#    and is merged over parameters for THIS rule only and only for the vendor/model it names - the
+#    rule renders the same Workflow with different data (see README, "Rule overrides").
 #      defaultRollouts.types.<clusterType>  - chart default catalog (below) - every cluster type
 #                                              this chart knows about, used whenever a cluster
 #                                              hasn't overridden rollouts:
@@ -295,16 +318,14 @@ workflow: &workflow
     kind: FirmwareUpdateSet
     paramsKey: firmware.params.defaultVersion
 
-# workflowSciSettings: used by parameters.hpe.proliant-dl560-gen11's rollouts.types override for
-# sci-*/cc-ironcore cluster types - its ONLY real difference from Workflow is bios-settings reading
-# bios.settings.sciSettings instead of bios.settings.defaultSettings, so it's a sparse,
-# single-step Workflow (same UC13 pattern as workflowR770NicSlot10 below) rather than a full
-# duplicate of every step - bmc-settings/bmc-version/bios-version/firmware for this model are
-# covered uniformly by the shared *workflow instead (see defaultRollouts.types' exclude.resources/
-# include.resources rule pair), so there's only ever ONE copy of those steps to keep in sync.
-# readinessGatesOverride matches what the full Workflow's cascade computes for this step (order 5,
-# nearest preceding step with data = bmc-settings at order 4) - this sparse Workflow has no
-# preceding step of its own to auto-cascade from.
+# workflowSciSettings: the older, still fully supported alternative to the rule overrides: block
+# that defaultRollouts.types now uses for the same purpose (see below). It stays defined, together
+# with parameters.hpe.proliant-dl560-gen11's bios.settings.sciSettings, because cluster override
+# files reference "{{ .Values.workflowSciSettings | toYaml }}" (it needs no rule overrides: support).
+# Its ONLY difference from Workflow is
+# bios-settings reading bios.settings.sciSettings instead of bios.settings.defaultSettings, as a
+# sparse, single-step Workflow; readinessGatesOverride matches what the full Workflow's cascade
+# computes for this step (order 5, nearest preceding step with data = bmc-settings at order 4).
 workflowSciSettings: &workflowSciSettings
   biosSettings:
     order: 5
@@ -333,8 +354,10 @@ workflowSciSettings: &workflowSciSettings
 #
 # sci-k8s-*/cc-ironcore each have TWO rules: the default Workflow covers every model uniformly
 # (including proliant-dl560-gen11's bmc-settings/bmc-version/bios-version/firmware), except its own
-# BIOSSettingsSet is excluded for just proliant-dl560-gen11 - workflowSciSettings (sparse,
-# FastFaultTolerantADDDC bios-settings only) covers that one step instead - cc-kvm-compute uses the
+# BIOSSettingsSet is excluded for just proliant-dl560-gen11 - a second rule renders only that kind,
+# from the SAME Workflow, with overrides: replacing bios.settings.defaultSettings by the
+# FastFaultTolerantADDDC file (overrides: is shaped like parameters: and merged over it for that
+# rule only; gates/order/completion type stay those of the shared Workflow) - cc-kvm-compute uses the
 # default Workflow (AdvancedEcc bios settings) for every model, proliant-dl560-gen11 included, so it
 # only needs one rule.
 defaultRollouts:
@@ -348,32 +371,64 @@ defaultRollouts:
             resources: [BIOSSettingsSet]
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: &hpeDl560SciOverrides
+          hpe:
+            proliant-dl560-gen11:
+              bios:
+                settings:
+                  defaultSettings: hpe-dl560-gen11-sci.yaml
     sci-k8s-management:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     sci-k8s-runtime:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     sci-k8s-storage:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     cc-ironcore:
       - filter: { exclude: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
         workflow: *workflow
       - filter: { include: { models: [proliant-dl560-gen11], resources: [BIOSSettingsSet] } }
-        workflow: *workflowSciSettings
+        workflow: *workflow
+        overrides: *hpeDl560SciOverrides
     sci-k8s-edmz:
       - workflow: *workflow
 
 parameters:
   dell:
+    # Active Directory configuration for Dell iDRAC (vendor-level, applies to all Dell models).
+    # adEnabled gates the entire AD block in dell-default.yaml (iDRAC 9) and
+    # dell-r6715.yaml / dell-r770.yaml (iDRAC 10). Override per-cluster via kube-secret.
+    activeDirectory:
+      adEnabled: false
+      adDomainController: "" # e.g. "ldap.example.com"
+      adRacDomain: ""        # e.g. "ad.example.com" — used for RacDomain, UserDomain, GCRootDomain, and group Domain
+      adGroup1: ""           # always set — AD group granted Administrator access
+      adGroup2: ""           # optional — leave empty to clear the slot
+      adGroup3: ""
+      adGroup4: ""
+      adGroup5: ""
+      adGroup6: ""
+      adGroup7: ""
+      adGroup8: ""
+      adGroup9: ""
+      adGroup10: ""
+      adGroup11: ""
+      adGroup12: ""
+      adGroup13: ""
+      adGroup14: ""
+      adGroup15: ""
     poweredge-r640:
       bmc:
         versions:
@@ -666,6 +721,20 @@ parameters:
             rebootNeeded: true
             progressDeadlineSeconds: 3600
   hpe:
+    # Active Directory configuration for HPE iLO (vendor-level, applies to all HPE models).
+    # adEnabled gates the AD priority groups in hpe-default.yaml (iLO 5/6) and
+    # hpe-default-ilo7.yaml (iLO 7). Two priority groups added after priority 10:
+    #   priority 20 — CA cert POST (must complete before LDAP config)
+    #   priority 30 — AccountService PATCH (LDAP enable + group mapping)
+    # iLO 5/6 sets LdapServerPort in DirectorySettings; iLO 7 appends :636 to ServiceAddresses.
+    # adGroupMonitoring is HPE-specific — not used by Dell or Lenovo.
+    # Sourced from: HPE iLO LDAP configuration playbooks. Override per-cluster via kube-secret.
+    activeDirectory:
+      adEnabled: false
+      adDomainController: "" # e.g. "ldap.example.com"
+      adGroup1: ""           # always set — AD group granted Administrator access
+      adGroup2: ""           # optional second group (e.g. QA/lab) — leave empty for production
+      adGroupMonitoring: ""  # HPE-specific monitoring group — present in all environments
     proliant-dl380-gen11:
       bmc:
         versions:
@@ -685,7 +754,7 @@ parameters:
     # Shared by all proliant-dl560-gen11 cluster types: cc-kvm-compute uses AdvancedEcc (global
     # default Workflow + bios.settings.defaultSettings); sci-k8s-*/cc-ironcore use
     # FastFaultTolerantADDDC (routed via defaultRollouts.types' per-clusterType include.models rules
-    # above -> workflowSciSettings -> bios.settings.sciSettings). No rollouts: key needed here -
+    # above -> overrides: bios.settings.defaultSettings). No rollouts: key needed here -
     # parameters: has no "rollouts" field at all; the routing lives entirely in defaultRollouts.types.
     proliant-dl560-gen11:
       bmc:
@@ -765,6 +834,33 @@ parameters:
             version: "U34 v3.50 (04/17/2025)"
             imagePath: "/hw-firmware/hpe/proliant-dl560-gen10/U34_3.50_04_17_2025.fwpkg"
   lenovo:
+    # Active Directory configuration for Lenovo XCC (vendor-level, applies to all Lenovo models).
+    # adEnabled gates AD priority groups in lenovo-default.yaml (XCC1/XCC2) and lenovo-sr850-v4.yaml (XCC3).
+    # Four priority groups added after priority 10: CA cert POST (20), LDAPClient PATCH (30),
+    # AccountService PATCH (40), GroupProfiles PATCH (50, one per slot for idempotency).
+    # adRacDomain is split on "." to build BaseDistinguishedNames (DC=x,DC=y,...).
+    # Groups use Privilege: ["Supervisor"] — the XCC OEM name for Administrator.
+    # Sourced from: Lenovo XCC LDAP configuration validation. Override per-cluster via kube-secret.
+    activeDirectory:
+      adEnabled: false
+      adDomainController: "" # e.g. "ldap.example.com" — host:636 appended in template
+      adRacDomain: ""        # e.g. "ad.example.com" — split on . to build BaseDistinguishedNames
+      adGroup1: ""           # always set — AD group granted Administrator access
+      adGroup2: ""           # optional — leave empty to clear the slot
+      adGroup3: ""
+      adGroup4: ""
+      adGroup5: ""
+      adGroup6: ""
+      adGroup7: ""
+      adGroup8: ""
+      adGroup9: ""
+      adGroup10: ""
+      adGroup11: ""
+      adGroup12: ""
+      adGroup13: ""
+      adGroup14: ""
+      adGroup15: ""
+      adGroup16: ""
     thinksystem-sr650:
       bmc:
         versions:
@@ -797,6 +893,18 @@ parameters:
             imagePath: "/hw-firmware/lenovo/thinksystem-sr650-v3/lnvgy_fw_uefi_ese130e-3.40_anyos_comp.uxz"
         settings:
           defaultSettings: lenovo-sr650-v3.yaml
+    # No bmc/bios settings yet: without settings data only get their version steps rendered.
+    thinksystem-sr650-v4:
+      bmc:
+        versions:
+          defaultVersion:
+            version: "IHX418L 1.41 20250812"
+            imagePath: "/hw-firmware/lenovo/thinksystem-sr650-v4/lnvgy_fw_xcc_ihx418l-1.41_anyos_comp.uxz"
+      bios:
+        versions:
+          defaultVersion:
+            version: "IHE112N"
+            imagePath: "/hw-firmware/lenovo/thinksystem-sr650-v4/lnvgy_fw_uefi_ihe112n-1.30_anyos_comp.uxz"
     thinksystem-sr655-v3:
       bmc:
         versions:
@@ -845,6 +953,22 @@ parameters:
             imagePath: "/hw-firmware/lenovo/thinksystem-sr850-v3/lnvgy_fw_uefi_rse126e-8.40_anyos_comp.uxz"
         settings:
           defaultSettings: lenovo-sr850-v3-new.yaml
+    thinksystem-sr850-v4:
+      bmc:
+        versions:
+          defaultVersion:
+            version: "IHX430Y 2.03 2026-04-29"
+            imagePath: "/hw-firmware/lenovo/thinksystem-sr850-v4/lnvgy_fw_xcc_ihx430y-2.03_anyos_comp.uxz"
+        settings:
+          defaultSettings: lenovo-sr850-v4.yaml
+          initialSettings: lenovo-sr850-v4.yaml
+      bios:
+        versions:
+          defaultVersion:
+            version: "RVE108P"
+            imagePath: "/hw-firmware/lenovo/thinksystem-sr850-v4/lnvgy_fw_uefi_rve108p-1.31_anyos_comp.uxz"
+        settings:
+          defaultSettings: lenovo-sr850-v4.yaml
     thinksystem-sr950:
       bmc:
         versions:

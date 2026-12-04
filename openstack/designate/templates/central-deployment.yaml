@@ -137,6 +137,15 @@ spec:
                     path: pools.yaml
             - secret:
                 name: {{ .Release.Name }}-secrets-rndc
+                items:
+                {{- range $pool := .Values.bind_pools }}
+                  - key: {{ $pool.name }}.pool.rndc.key
+                    path: {{ $pool.name }}.pool.rndc.key
+                {{- if $pool.rndc.old_filename }}
+                  - key: {{ $pool.name }}.pool.rndc.key
+                    path: {{ $pool.rndc.old_filename }}
+                {{- end }}
+                {{- end }}
         - name: container-init
           configMap:
             name: designate-bin

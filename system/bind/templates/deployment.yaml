@@ -73,6 +73,11 @@ spec:
           - name: dns-udp
             containerPort: 53
             protocol: UDP
+{{- if .Values.private_dns.enabled }}
+          - name: dns-tls
+            containerPort: 853
+            protocol: TCP
+{{- end }}
           - name: rndc-tcp
             containerPort: {{ .Values.rndc_port | default 953 }}
             protocol: TCP
@@ -107,20 +112,36 @@ spec:
             mountPath: /opt/bind/scripts
           {{- end }}
           {{- if .Values.override_conf }}
-          - name: bind-keys-rndc
+          - name: bind-keys
+            mountPath: "/etc/bind/named.conf.controls"
+            subPath: named.conf.controls
+          - name: bind-keys
+            mountPath: "/etc/bind/named.conf.allow-transfer"
+            subPath: named.conf.allow-transfer
+          - name: bind-keys
+            mountPath: "/etc/bind/rndc.keys"
+            subPath: rndc.keys
+          - name: bind-keys
             mountPath: "/etc/bind/rndc.key"
             subPath: rndc.key
-          - name: bind-keys-tsig
-            mountPath: "/etc/bind/tsig.key"
-            subPath: tsig.key
-          {{- if .Values.nsi_key }}
-          - name: bind-keys-nsi
-            mountPath: "/etc/bind/nsi.key"
-            subPath: nsi.key
-          {{- end }}
+          - name: bind-keys
+            mountPath: "/etc/bind/tsig.conf"
+            subPath: tsig.conf
+          - name: bind-keys
+            mountPath: "/etc/bind/tsig.keys"
+            subPath: tsig.keys
           - name: bind-conf
             mountPath: "/etc/bind/named.conf"
             subPath: named.conf
+          {{- if .Values.private_dns.enabled }}
+          - name: bind-keys
+            mountPath: "/etc/bind/named.conf.tls"
+            subPath: named.conf.tls
+            readOnly: true
+          - name: bind-tls
+            mountPath: "/etc/bind/certs"
+            readOnly: true
+          {{- end }}
           {{- end }}
         livenessProbe:
           exec:
@@ -174,7 +195,7 @@ spec:
             mountPath: "/etc/zabbix/zabbix_agentd.d/"
           - name: persistent-storage
             mountPath: {{ .Values.storage_mountpoint | default "/var/lib/bind" }}
-          - name: bind-rndc-key
+          - name: bind-keys
             mountPath: "/etc/bind/rndc.key"
             subPath: rndc.key
 {{ end }}
@@ -201,7 +222,7 @@ spec:
             mountPath: {{ .Values.storage_mountpoint | default "/var/lib/bind" }}
           - name: sshd-persistent-storage
             mountPath: "/etc/ssh/keys"
-          - name: bind-rndc-key
+          - name: bind-keys
             mountPath: "/etc/bind/rndc.key"
             subPath: rndc.key
 {{ end }}
@@ -216,29 +237,17 @@ spec:
           defaultMode: 0755
       {{- end }}
       {{- if .Values.override_conf }}
-      - name: bind-keys-rndc
+      - name: bind-keys
         secret:
           secretName: {{ .Release.Name }}-keys
-          items:
-          - key: rndc.key
-            path: rndc.key
-      - name: bind-keys-tsig
-        secret:
-          secretName: {{ .Release.Name }}-keys
-          items:
-          - key: tsig.key
-            path: tsig.key
       - name: bind-conf
         configMap:
           name: {{ .Release.Name }}
-      {{- end }}
-      {{- if .Values.nsi_key }}
-      - name: bind-keys-nsi
+      {{- if .Values.private_dns.enabled }}
+      - name: bind-tls
         secret:
-          secretName: {{ .Release.Name }}-keys
-          items:
-          - key: nsi.key
-            path: nsi.key
+          secretName: {{ .Release.Name }}-tls
+      {{- end }}
       {{- end }}
       {{- if .Values.zabbix.enabled }}
       - name: zabbix-tls
@@ -250,11 +259,6 @@ spec:
           items:
           - key: zabbix-bind.conf
             path: zabbix-bind.conf
-      {{- end }}
-      {{- if or .Values.zabbix.enabled .Values.sshd.enabled }}
-      - name: bind-rndc-key
-        secret:
-          secretName: {{ .Release.Name }}-rndc-key
       {{- end }}
       {{- if .Values.sshd.enabled }}
       - name: sshd-persistent-storage

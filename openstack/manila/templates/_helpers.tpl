@@ -30,6 +30,28 @@ Define the Manila dependency services for kubernetes-entrypoint init container
   {{- .Release.Name }}-memcached
 {{- end }}
 
+{{/*
+keystone/neutron may live elsewhere than manila's namespace.
+- neutron: pinned to .Values.neutronNamespace (dedicated namespace, same cluster).
+- keystone: keystone_api_endpoint_url_internal is the internal auth_url. If
+  global.keystone_internal_is_public is set (keystone in a different cluster, where
+  the in-cluster svc endpoint is unreachable) it resolves to the public URL;
+  otherwise to the internal svc URL pinned to .Values.keystoneNamespace.
+  (Mirrors ADR-504 utils PR #13357, kept local so no utils bump is needed and both
+  worlds can coexist per region.)
+*/}}
+{{- define "neutron_api_endpoint_host_internal" -}}
+neutron-server.{{ .Values.neutronNamespace }}.svc.{{ .Values.global.clusterDNSSearchDomain | required "missing value for .Values.global.clusterDNSSearchDomain" }}
+{{- end -}}
+{{- define "keystone_api_endpoint_url_internal" -}}
+{{- if .Values.global.keystone_internal_is_public -}}
+{{ .Values.global.keystone_api_endpoint_protocol_public | default "https" }}://{{ include "keystone_api_endpoint_host_public" . }}/v3
+{{- else -}}
+{{ .Values.global.keystone_api_endpoint_protocol_internal | default "http" }}://keystone.{{ .Values.keystoneNamespace }}.svc.{{ .Values.global.clusterDNSSearchDomain | required "missing value for .Values.global.clusterDNSSearchDomain" }}:{{ .Values.global.keystone_api_port_internal | default 5000 }}/v3
+{{- end -}}
+{{- end -}}
+
+
 {{- define "job_name" }}
   {{- $name := index . 1 }}
   {{- with index . 0 }}
@@ -46,4 +68,13 @@ Define the Manila dependency services for kubernetes-entrypoint init container
     {{- $hash := empty .Values.proxysql.mode | ternary $bin $all | sha256sum }}
 {{- .Release.Name }}-{{ $name }}-{{ substr 0 4 $hash }}-{{ .Values.loci.imageVersion | required "Please set manila.loci.imageVersion" }}
   {{- end }}
+{{- end }}
+
+{{- define "manila.reloader.secrets" -}}
+{{- $ctx := .ctx -}}
+{{- $names := list (printf "%s-secrets" $ctx.Release.Name) -}}
+{{- if $ctx.Values.proxysql.mode -}}
+{{- $names = append $names (printf "%s-proxysql-etc" $ctx.Release.Name) -}}
+{{- end -}}
+{{- $names | join "," -}}
 {{- end }}

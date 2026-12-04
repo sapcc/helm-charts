@@ -1,6 +1,6 @@
 CLUSTER_API_VERSION ?= v1.14.2
 PROVIDER_METAL3_VERSION ?= v1.14.0
-PROVIDER_METAL_VERSION ?= cf12acd520aa203db28f21a326a61fddc9720b95
+PROVIDER_METAL_VERSION ?= 425185b638276ddede1ded85f672dab813ed98b5
 PROVIDER_IPAM_VERSION ?= v1.1.1
 PROVIDER_HELM ?= v0.6.4
 PROVIDER_KUBERNIKUS_VERSION ?= 9ef3fb8f8b42f5606edb5044693adf62d434d4e0
@@ -126,8 +126,25 @@ build-provider-metal:
 	@# Label CRDs so clusterctl move discovers them (IroncoreMetalMachine is a link
 	@# in the ownerRef chain IPAddressClaim -> ServerClaim -> IroncoreMetalMachine -> Machine -> Cluster)
 	@find provider-metal/crds -type f | xargs -n1 yq -i '(select(.kind == "CustomResourceDefinition") | .metadata.labels."clusterctl.cluster.x-k8s.io") = ""'
-	@yq -i '.controllerManager.manager.image.tag="$(PROVIDER_METAL_VERSION)"' provider-metal/values.yaml
+	@yq -i '.controllerManager.manager.image.tag="sha-$(shell echo $(PROVIDER_METAL_VERSION) | cut -c1-7)"' provider-metal/values.yaml
 	@yq -i '.fullnameOverride="provider-metal"' provider-metal/values.yaml
+	@yq -i '.controllerManager.strategy.type="Recreate"' provider-metal/values.yaml
+	@# Re-inject local customizations not present in upstream kustomize:
+	@# 1. Recreate strategy  2. Gardener network-policy labels (pod template only)
+	@# The label 'control-plane: controller-manager' appears twice; inject only after the second (pod template).
+	@awk '\
+		/replicas:/{print; print "  strategy:"; print "    type: {{ .Values.controllerManager.strategy.type | quote }}"; next} \
+		/control-plane: controller-manager/{n++} \
+		n==3{print; \
+		  print "        networking.gardener.cloud/to-dns: allowed"; \
+		  print "        networking.gardener.cloud/to-private-networks: allowed"; \
+		  print "        networking.gardener.cloud/to-public-networks: allowed"; \
+		  print "        networking.gardener.cloud/to-runtime-apiserver: allowed"; \
+		  print "        networking.resources.gardener.cloud/to-all-istio-ingresses-istio-ingressgateway-tcp-9443: allowed"; \
+		  print "        networking.resources.gardener.cloud/to-kube-apiserver-tcp-443: allowed"; \
+		  print "        networking.resources.gardener.cloud/to-virtual-garden-kube-apiserver-tcp-443: allowed"; \
+		  n++; next} \
+		{print}' provider-metal/templates/deployment.yaml > provider-metal/templates/deployment.yaml.tmp && mv provider-metal/templates/deployment.yaml.tmp provider-metal/templates/deployment.yaml
 
 build-provider-kubernikus:
 	$(call build-chart,provider-kubernikus,https://github.com/sapcc/cluster-api-control-plane-provider-kubernikus//config/default,$(PROVIDER_KUBERNIKUS_VERSION))
@@ -187,8 +204,8 @@ build-metal-operator-remote:
 		$(SED) \
 			-e '/namespace: {{ .Release.Namespace }}/d' \
 			-e 's/include "metal-operator\./include "chart./g' \
-			-e '/^          {{- if \.Values\.manager\.extraVolumeMounts }}$$/,/^          {{- end }}$$/c\          {{- range .Values.manager.extraVolumeMounts }}\n          {{- if not (and $$.Values.certManager.enable (eq .name "webhook-certs")) }}\n          {{- toYaml (list .) | nindent 8 }}\n          {{- end }}\n          {{- end }}' \
-			-e '/^        {{- if \.Values\.manager\.extraVolumes }}$$/,/^        {{- end }}$$/c\      {{- range .Values.manager.extraVolumes }}\n      {{- if not (and $$.Values.certManager.enable (eq .name "webhook-certs")) }}\n      {{- toYaml (list .) | nindent 6 }}\n      {{- end }}\n      {{- end }}' \
+			-e '/^          {{- if \.Values\.manager\.extraVolumeMounts }}$$/,/^          {{- end }}$$/c\          {{- range .Values.manager.extraVolumeMounts }}\n          {{- if not (and $$.Values.certManager.enabled (eq .name "webhook-certs")) }}\n          {{- toYaml (list .) | nindent 8 }}\n          {{- end }}\n          {{- end }}' \
+			-e '/^        {{- if \.Values\.manager\.extraVolumes }}$$/,/^        {{- end }}$$/c\      {{- range .Values.manager.extraVolumes }}\n      {{- if not (and $$.Values.certManager.enabled (eq .name "webhook-certs")) }}\n      {{- toYaml (list .) | nindent 6 }}\n      {{- end }}\n      {{- end }}' \
 			-e '/^        volumeMounts:$$/a\        {{- if .Values.manager.dnsRecordTemplate.enabled }}\n        - mountPath: /etc/metal-operator/dns\n          name: dns-record-template\n        {{- end }}\n        {{- if .Values.ignition.override }}\n        - name: ignition-template\n          mountPath: /etc/metal-operator\n          readOnly: true\n        {{- end }}' \
 			-e '/^      volumes:$$/a\      {{- if .Values.manager.dnsRecordTemplate.enabled }}\n      - name: dns-record-template\n        configMap:\n          name: dns-record-template\n      {{- end }}\n      {{- if .Values.ignition.override }}\n      - name: ignition-template\n        configMap:\n          name: {{ include "chart.name" . }}-ignition-template\n      {{- end }}' \
 			-e '/^      containers:/i\      initContainers:\n      {{- include "chart.webhook-injector-sidecar" . | nindent 6 }}'\
@@ -242,6 +259,12 @@ build-metaldhcp-remote:
 	@helm template metaldhcp metaldhcp-remote/charts/metaldhcp*.tgz | \
 		yq eval 'select(.kind == "CustomResourceDefinition")' - \
 		> metaldhcp-remote/managedresources/crds.yaml
+	@helm template metaldhcp metaldhcp-remote/charts/metaldhcp*.tgz \
+		--set namespace=kube-system \
+		-n kube-system | \
+		yq eval 'select(.kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
+		yq eval 'del(.metadata.labels)' - \
+		> metaldhcp-remote/managedresources/rbac.yaml
 	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metaldhcp-remote/Chart.yaml
 
 build-boot-operator:
@@ -279,6 +302,26 @@ build-metal-maintenance-operator-remote:
 		yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-maintenance-operator-remote/Chart.yaml; \
 	fi
 
+build-metal-telemetry-operator:
+	@helm dep up metal-telemetry-operator
+	@yq -i '.version = (.version | split(".") | .[2] = (.[2] | tonumber + 1 | . + "") | join("."))' metal-telemetry-operator/Chart.yaml
+
+build-metal-telemetry-operator-remote:
+	@helm dep up metal-telemetry-operator-remote
+	@helm template metal-telemetry-operator \
+		metal-telemetry-operator-remote/charts/metal-telemetry-operator*.tgz \
+		--include-crds \
+		-n kube-system \
+		-f metal-telemetry-operator-remote/values-managed-resources.yaml | \
+		$(SED) 's/kind: Role/kind: ClusterRole/g' - | \
+		yq eval 'select(.kind != "Service" and .kind != "Deployment" and .kind != "PodDisruptionBudget" and .metadata.name != "metal-telemetry-operator-leader-election-role" and .metadata.name != "metal-telemetry-operator-leader-election-rolebinding")' - \
+		> metal-telemetry-operator-remote/managedresources/crds-and-rbac.yaml
+	@if [ "$(DEV)" = "1" ]; then \
+		SHA=$$(git rev-parse --short HEAD) yq -i '.version = "0.0.0-" + strenv(SHA)' metal-telemetry-operator-remote/Chart.yaml; \
+	else \
+		yq -i '.version = (.version | split(".") | .[2] = (.[2] | split("-") | .[0] | tonumber + 1 | . + "") | join("."))' metal-telemetry-operator-remote/Chart.yaml; \
+	fi
+
 build-metal-onboarding-operator:
 	@helm dep up metal-onboarding-operator
 	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-onboarding-operator/Chart.yaml
@@ -291,11 +334,22 @@ build-metal-onboarding-operator-remote:
 		--include-crds | \
 		yq eval 'select(.kind == "CustomResourceDefinition")' - \
 		> metal-onboarding-operator-remote/managedresources/crds.yaml
+	@helm template metal-onboarding-operator \
+		metal-onboarding-operator-remote/charts/metal-onboarding-operator*.tgz \
+		--set clusterName=dummy \
+		-n kube-system | \
+		yq eval 'select(.kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
+		yq eval 'del(.metadata.labels)' - \
+		> metal-onboarding-operator-remote/managedresources/rbac.yaml
 	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-onboarding-operator-remote/Chart.yaml
 
 build-argora-operator:
 	@helm dep up argora-operator
 	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' argora-operator/Chart.yaml
+
+build-argora-operator-remote-ddo:
+	@helm dep up argora-operator-remote-ddo
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' argora-operator-remote-ddo/Chart.yaml
 
 build-argora-operator-remote:
 	@helm dep up argora-operator-remote

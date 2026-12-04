@@ -5,6 +5,9 @@ metadata:
   name: {{ .Release.Name }}
 data:
   named.conf: |
+     {{- if .Values.private_dns.enabled }}
+     include "/etc/bind/named.conf.tls";
+     {{- end }}
      options {
       server-id "{{ .Values.name }}.{{ .Values.global.region }}";
       directory "/var/lib/bind";
@@ -13,16 +16,20 @@ data:
       listen-on { any; };
       listen-on-v6 { none; };
       allow-query { any; };
-      {{- if .Values.nsi_key }}
-      allow-transfer { key "nsi-key"; };
-      {{ else }}
-      allow-transfer { none; };
-      {{- end }}
+
+      include "/etc/bind/named.conf.allow-transfer";
+
       allow-new-zones yes;
-      {{- if .Values.nsi_server }}
+
+      {{- if .Values.also_notify }}
       notify yes;
-      also-notify { {{ .Values.nsi_server }}; };
+      also-notify { {{ range .Values.also_notify }} {{ . }}; {{ end }} };
       {{- end }}
+
+      {{- if .Values.private_dns.enabled }}
+      listen-on port 853 tls private-dns-tls { any; };
+      {{- end }}
+
       request-ixfr no;
       allow-update { none; };
       allow-notify { {{ .Values.allow_notify }} };
@@ -43,17 +50,8 @@ data:
       };
       {{- end }}
      };
-     server {{ .Values.master_server }} {
-      keys {{ tpl ( $.Values.tsig_key_name | default "tsig-key" ) $ }};
-     };
-     include "/etc/bind/rndc.key";
-     include "/etc/bind/tsig.key";
-     {{- if .Values.nsi_key }}
-     include "/etc/bind/nsi.key";
-     {{- end }}
-     controls {
-       inet * allow { {{ .Values.rndc_allow }} } keys { {{ tpl ( $.Values.rndc_key_name | default "rndc-key" ) $ }}; };
-     };
+     include "/etc/bind/named.conf.controls";
+     include "/etc/bind/tsig.conf";
      statistics-channels {
        inet 127.0.0.1 port 8053 allow { 127.0.0.1; };
      };

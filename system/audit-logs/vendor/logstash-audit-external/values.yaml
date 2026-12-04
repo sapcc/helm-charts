@@ -23,6 +23,13 @@ ingress:
 beats:
   enabled: false
   port: 5044
+  # A second beats input with TLS, for clients that can't be in the Linkerd mesh,
+  # such as auditbeat in the host network (auditbeat auditd.socket_type: multicast).
+  # Its certificate comes from a CA of its own in this namespace (cert-manager);
+  # clients trust the ca.crt of the Secret logstash-audit-external-beats-tls.
+  tls:
+    enabled: false
+    port: 5045
 resources:
   limits:
     memory: 4Gi

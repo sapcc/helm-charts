@@ -256,13 +256,15 @@ spec:
           ports:
             - name: metrics-export
               containerPort: 9116
+{{- if $.Values.agent_check_exporter.liveness_probe_enabled }}
           livenessProbe:
             httpGet:
               path: /metrics
               port: 9116
-            initialDelaySeconds: 15
-            timeoutSeconds: 5
+            initialDelaySeconds: 60
+            timeoutSeconds: {{ $.Values.agent_check_exporter.liveness_timeout | default 20 }}
             periodSeconds: 60
+{{- end }}
           resources:
 {{ toYaml $.Values.pod.resources.agent_checks_exporter | indent 12 }}
           volumeMounts:

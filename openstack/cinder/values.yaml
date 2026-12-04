@@ -11,6 +11,10 @@ global:
   osprofiler: {}
   imagePullPolicy: IfNotPresent
 
+service_users:
+  defaultUser: null
+  users: {}
+
 rbac:
   enabled: true
 
@@ -135,30 +139,30 @@ rpc_ping_enabled: true
 nanny:
   lockfiles:
     enabled: false
-    # daily at 22:00' 
-    crontab_schedule: '0 22 * * *' 
+    # daily at 22:00'
+    crontab_schedule: '0 22 * * *'
     verbose: false
     batch_size: 10000
     dry_run: true
   db_purge:
     enabled: false
-    # daily at 22:10' 
-    crontab_schedule: '10 22 * * *' 
+    # daily at 22:10'
+    crontab_schedule: '10 22 * * *'
     age_in_days: 14
   quota_sync:
     enabled: false
     # hourly at 30 minutes past the hour
-    crontab_schedule: '30 * * * *' 
+    crontab_schedule: '30 * * * *'
     dry_run: false
     silent: false
   consistency:
     enabled: false
     # weekly at sunday 22:20'
-    crontab_schedule: '20 22 * * 0' 
+    crontab_schedule: '20 22 * * 0'
     # Inconsistencies to fix. Be careful, all options except
     # error_deleting_snapshots/volumes will manipulate the database
     # without using the cinder API - which may causes harm.
-    fix: 'error_deleting_snapshots,error_deleting_volumes' 
+    fix: 'error_deleting_snapshots,error_deleting_volumes'
     # Number of orphaned volumes to fix in one run. Orphaned volumes not fixed
     # by default. Thus set to null by default.
     fix_limit: null
@@ -483,6 +487,9 @@ api_rate_limit:
   max_sleep_time_seconds: 15
   log_sleep_time_seconds: 10
   backend_timeout_seconds: 15
+  # Rendered in addition to project_whitelist, so regions can add entries without dropping these.
+  project_whitelist_default:
+    - ccadmin/cloud_admin # castellum, limes, etc
   project_whitelist: []
   # Skip rate limiting for service-to-service requests carrying a Keystone-confirmed
   # service token (e.g. Nova calling Cinder during volume attach). Enabled by default;
@@ -493,7 +500,7 @@ api_rate_limit:
 # Configuration for custom resource CinderNetappConfig used by
 # kvm-cinder-netapp-operator. Should be enabled only if operator is
 # deployed. The operator deploys the cinder-volume services for NetApp
-# backends and should use a cinder image identical to the one used by this 
+# backends and should use a cinder image identical to the one used by this
 # helm chart.
 cindernetappconfig:
   enabled: false
@@ -532,6 +539,11 @@ owner-info:
   helm-chart-url: https://github.com/sapcc/helm-charts/tree/master/openstack/cinder
 
 coordinationBackend: "file"
+# when using etcd as coordination backend, service name is required for utils "ini_sections.coordination" helper
+etcd:
+  name: cinder-etcd
+  port: 2379
+
 
 api-ratelimit-redis:
   alerts:

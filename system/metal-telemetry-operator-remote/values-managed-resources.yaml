@@ -1,0 +1,84 @@
+# Input values for make build-metal-telemetry-operator-remote.
+# Renders CRDs + RBAC only; Deployment and all other resources are suppressed.
+fullnameOverride: metal-telemetry-operator
+manager:
+  enabled: false
+crd:
+  enabled: true
+  keep: false
+rbac:
+  namespaced: false
+  helpers:
+    enabled: false
+serviceAccount:
+  enabled: true
+metrics:
+  enabled: false
+prometheus:
+  enabled: false
+certManager:
+  enabled: false
+webhook:
+  enabled: false
+kubeStateMetrics:
+  enabled: false
+  sidecarDiscovery:
+    enabled: false
+prometheusRules:
+  enabled: false
+networkPolicy:
+  enabled: false
+extraObjects:
+  # Push telemetry config ConfigMap: wrapped as a Gardener ManagedResource and deployed
+  # to kube-system on the shoot cluster, where the MTO operator reads it via bmcConfigName.
+  bmcConfig:
+    apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: metal-telemetry-operator-bmc-config
+      namespace: kube-system
+    data:
+      config.yaml: |
+        apiVersion: telemetry.metal.ironcore.dev/v1alpha1
+        reconcileInterval: "10m"
+        testEventInterval: "1m"
+        testEventTimeout: "5m"
+        testEventOverrides:
+          - vendor: "HPE"
+            models:
+              - "iLO 6"
+              - "iLO 7"
+            messageId: "iLOEvents.1.0.TestAlert"
+            severity: "OK"
+            originOfCondition: "/redfish/v1/Managers/1"
+          - vendor: "Dell"
+            models:
+              - "16G Monolithic"
+            messageId: "LOG006"
+            receiveMessageId: "IDRAC.2.9.LOG006"
+            severity: "Informational"
+          - vendor: "Dell"
+            models:
+              - "17G Monolithic"
+            messageId: "Base.1.0.TestMessage"
+            severity: "Informational"
+          - vendor: "Lenovo"
+            models:
+              - "Lenovo XClarity Controller"
+            messageId: "EventRegistry.1.0.0.FQXSPCA0012I"
+          - vendor: "Lenovo"
+            models:
+              - "Lenovo XClarity Controller 3"
+            messageId: "Base.1.0.TestMessage"
+          - vendor: "BULL"
+            models:
+              - "OpenBmc"
+            messageId: "OpenBMC.0.1.BMCBooted"
+        excludeHardware:
+          - vendor: "Fsas"
+            models:
+              - "*"
+push:
+  receiverURL: ""
+  ingress:
+    domain: ""

@@ -8,8 +8,9 @@
 
 {{- define "orbitus_openstack_envvars" }}
 {{- $region := .Values.global.region | required "missing value for .Values.global.region" }}
+{{- $tld    := .Values.global.tld    | required "missing value for .Values.global.tld"    }}
 - name: OS_AUTH_URL
-  value: "http://keystone.{{ $.Values.global.keystoneNamespace }}.svc.{{ $.Values.global.clusterDNSSearchDomain }}:5000/v3"
+  value: "https://identity-3.{{ $region }}.{{ $tld }}/v3"
 - name: OS_INTERFACE
   value: "internal"
 - name: OS_USER_DOMAIN_NAME

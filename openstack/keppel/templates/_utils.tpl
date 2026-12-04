@@ -128,7 +128,7 @@
       name: keppel-secret
       key: trivy_token
 - name:  OS_AUTH_URL
-  value: "http://keystone.{{ $.Values.global.keystoneNamespace }}.svc.{{ $.Values.global.clusterDNSSearchDomain }}:5000/v3"
+  value: "https://identity-3.{{ $.Values.global.region }}.{{ $.Values.global.tld }}/v3"
 - name:  OS_AUTH_VERSION
   value: '3'
 - name:  OS_IDENTITY_API_VERSION
