@@ -33,10 +33,11 @@ Define the Manila dependency services for kubernetes-entrypoint init container
 {{/*
 keystone/neutron may live elsewhere than manila's namespace.
 - neutron: pinned to .Values.neutronNamespace (dedicated namespace, same cluster).
-- keystone: keystone_api_endpoint_url_internal is the internal auth_url. If
-  global.keystone_internal_is_public is set (keystone in a different cluster, where
-  the in-cluster svc endpoint is unreachable) it resolves to the public URL;
-  otherwise to the internal svc URL pinned to .Values.keystoneNamespace.
+- keystone: keystone_api_endpoint_url_internal is the internal auth_url. It
+  resolves to the public URL by default (keystone may run in a different
+  cluster, where the in-cluster svc endpoint is unreachable). Set
+  global.keystone_internal_is_public: false in the regional values to revert to
+  the internal svc URL pinned to .Values.keystoneNamespace.
   (Mirrors ADR-504 utils PR #13357, kept local so no utils bump is needed and both
   worlds can coexist per region.)
 */}}
@@ -44,10 +45,10 @@ keystone/neutron may live elsewhere than manila's namespace.
 neutron-server.{{ .Values.neutronNamespace }}.svc.{{ .Values.global.clusterDNSSearchDomain | required "missing value for .Values.global.clusterDNSSearchDomain" }}
 {{- end -}}
 {{- define "keystone_api_endpoint_url_internal" -}}
-{{- if .Values.global.keystone_internal_is_public -}}
-{{ .Values.global.keystone_api_endpoint_protocol_public | default "https" }}://{{ include "keystone_api_endpoint_host_public" . }}/v3
-{{- else -}}
+{{- if eq (.Values.global.keystone_internal_is_public | toString) "false" -}}
 {{ .Values.global.keystone_api_endpoint_protocol_internal | default "http" }}://keystone.{{ .Values.keystoneNamespace }}.svc.{{ .Values.global.clusterDNSSearchDomain | required "missing value for .Values.global.clusterDNSSearchDomain" }}:{{ .Values.global.keystone_api_port_internal | default 5000 }}/v3
+{{- else -}}
+{{ .Values.global.keystone_api_endpoint_protocol_public | default "https" }}://{{ include "keystone_api_endpoint_host_public" . }}/v3
 {{- end -}}
 {{- end -}}
 
