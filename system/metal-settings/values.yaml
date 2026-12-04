@@ -123,6 +123,11 @@ clusterConfig:
 
   managedNamespace: "metal-servers" # Namespace of the ConfigMap/Secret above
 
+  # Active Directory CA cert — populated at deploy time per region/cluster via kube-secret into
+  # the ConfigMap above (key: adCACert). Consumed at reconcile time via the AdCACert variable
+  # in bmc_settings files. Leave empty here — do NOT set it in this public repo.
+  adCACert: ""
+
 # Machine inventory: concerns kept separate, but co-located for override-ability.
 #
 # 1) parameters: — USER INPUT. Per vendor/model firmware/settings data and nothing else. This is
@@ -402,6 +407,28 @@ defaultRollouts:
 
 parameters:
   dell:
+    # Active Directory configuration for Dell iDRAC (vendor-level, applies to all Dell models).
+    # adEnabled gates the entire AD block in dell-default.yaml (iDRAC 9) and
+    # dell-r6715.yaml / dell-r770.yaml (iDRAC 10). Override per-cluster via kube-secret.
+    activeDirectory:
+      adEnabled: false
+      adDomainController: "" # e.g. "ldap.example.com"
+      adRacDomain: ""        # e.g. "ad.example.com" — used for RacDomain, UserDomain, GCRootDomain, and group Domain
+      adGroup1: ""           # always set — AD group granted Administrator access
+      adGroup2: ""           # optional — leave empty to clear the slot
+      adGroup3: ""
+      adGroup4: ""
+      adGroup5: ""
+      adGroup6: ""
+      adGroup7: ""
+      adGroup8: ""
+      adGroup9: ""
+      adGroup10: ""
+      adGroup11: ""
+      adGroup12: ""
+      adGroup13: ""
+      adGroup14: ""
+      adGroup15: ""
     poweredge-r640:
       bmc:
         versions:
@@ -694,6 +721,20 @@ parameters:
             rebootNeeded: true
             progressDeadlineSeconds: 3600
   hpe:
+    # Active Directory configuration for HPE iLO (vendor-level, applies to all HPE models).
+    # adEnabled gates the AD priority groups in hpe-default.yaml (iLO 5/6) and
+    # hpe-default-ilo7.yaml (iLO 7). Two priority groups added after priority 10:
+    #   priority 20 — CA cert POST (must complete before LDAP config)
+    #   priority 30 — AccountService PATCH (LDAP enable + group mapping)
+    # iLO 5/6 sets LdapServerPort in DirectorySettings; iLO 7 appends :636 to ServiceAddresses.
+    # adGroupMonitoring is HPE-specific — not used by Dell or Lenovo.
+    # Sourced from: HPE iLO LDAP configuration playbooks. Override per-cluster via kube-secret.
+    activeDirectory:
+      adEnabled: false
+      adDomainController: "" # e.g. "ldap.example.com"
+      adGroup1: ""           # always set — AD group granted Administrator access
+      adGroup2: ""           # optional second group (e.g. QA/lab) — leave empty for production
+      adGroupMonitoring: ""  # HPE-specific monitoring group — present in all environments
     proliant-dl380-gen11:
       bmc:
         versions:
@@ -793,6 +834,33 @@ parameters:
             version: "U34 v3.50 (04/17/2025)"
             imagePath: "/hw-firmware/hpe/proliant-dl560-gen10/U34_3.50_04_17_2025.fwpkg"
   lenovo:
+    # Active Directory configuration for Lenovo XCC (vendor-level, applies to all Lenovo models).
+    # adEnabled gates AD priority groups in lenovo-default.yaml (XCC1/XCC2) and lenovo-sr850-v4.yaml (XCC3).
+    # Four priority groups added after priority 10: CA cert POST (20), LDAPClient PATCH (30),
+    # AccountService PATCH (40), GroupProfiles PATCH (50, one per slot for idempotency).
+    # adRacDomain is split on "." to build BaseDistinguishedNames (DC=x,DC=y,...).
+    # Groups use Privilege: ["Supervisor"] — the XCC OEM name for Administrator.
+    # Sourced from: Lenovo XCC LDAP configuration validation. Override per-cluster via kube-secret.
+    activeDirectory:
+      adEnabled: false
+      adDomainController: "" # e.g. "ldap.example.com" — host:636 appended in template
+      adRacDomain: ""        # e.g. "ad.example.com" — split on . to build BaseDistinguishedNames
+      adGroup1: ""           # always set — AD group granted Administrator access
+      adGroup2: ""           # optional — leave empty to clear the slot
+      adGroup3: ""
+      adGroup4: ""
+      adGroup5: ""
+      adGroup6: ""
+      adGroup7: ""
+      adGroup8: ""
+      adGroup9: ""
+      adGroup10: ""
+      adGroup11: ""
+      adGroup12: ""
+      adGroup13: ""
+      adGroup14: ""
+      adGroup15: ""
+      adGroup16: ""
     thinksystem-sr650:
       bmc:
         versions:

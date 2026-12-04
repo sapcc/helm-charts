@@ -45,6 +45,17 @@ input {
     port => {{ .Values.beats.port }}
     tags => ["audit"]
   }
+{{- if .Values.beats.tls.enabled }}
+  beats {
+    id => "input_beats_tls"
+    port => {{ .Values.beats.tls.port }}
+    tags => ["audit"]
+    ssl_enabled => true
+    ssl_certificate => '/beats-tls/tls.crt'
+    ssl_key => '/beats-tls/tls.key'
+    ssl_supported_protocols => ['TLSv1.2', 'TLSv1.3']
+  }
+{{- end }}
 {{- end }}
 }
 

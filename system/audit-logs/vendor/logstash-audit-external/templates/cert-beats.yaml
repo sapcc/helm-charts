@@ -1,0 +1,61 @@
+{{- if and .Values.beats.enabled .Values.beats.tls.enabled }}
+# Certificate for the TLS beats input. The DigiCert certificate in cert.yaml covers
+# only public names, so a CA of its own in this namespace signs one for the Service.
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: logstash-audit-external-beats-selfsigned
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: logstash-audit-external-beats-ca
+spec:
+  isCA: true
+  commonName: logstash-audit-external-beats-ca
+  secretName: logstash-audit-external-beats-ca
+  duration: 87600h # 10 years
+  privateKey:
+    algorithm: RSA
+    size: 2048
+  issuerRef:
+    kind: Issuer
+    name: logstash-audit-external-beats-selfsigned
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: logstash-audit-external-beats-ca
+spec:
+  ca:
+    secretName: logstash-audit-external-beats-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: logstash-audit-external-beats-tls
+spec:
+  secretName: logstash-audit-external-beats-tls
+  dnsNames:
+  - logstash-audit-external-beats
+  - logstash-audit-external-beats.{{ .Release.Namespace }}
+  - logstash-audit-external-beats.{{ .Release.Namespace }}.svc
+  - logstash-audit-external-beats.{{ .Release.Namespace }}.svc.cluster.local
+  # Reloader restarts logstash after a renewal (statefulset.yaml), and the clients
+  # that load ca.crt from this Secret, such as auditbeat.
+  duration: 8760h # 1 year
+  renewBefore: 720h # 30 days
+  privateKey:
+    algorithm: RSA
+    size: 2048
+    encoding: PKCS8 # logstash's beats input needs a PKCS#8 key
+  usages:
+  - digital signature
+  - key encipherment
+  - server auth
+  issuerRef:
+    kind: Issuer
+    name: logstash-audit-external-beats-ca
+{{- end }}
