@@ -237,7 +237,13 @@ mysql_metrics:
 metisSync:
   enabled: true
   image: go-maria-sync
+  # Rollout order: deploy the image that supports the s3 source list before
+  # switching config to the list form; on rollback, restore the old config
+  # before rolling the image back.
   imageVersion: "20230425160817"
+  swift:
+    # Set to false for regions without Swift (S3-only restore).
+    enabled: true
   alerts:
     enabled: false
     prometheus: "infra-collector"

@@ -14,6 +14,13 @@ global:
       aws:
         region: aws-europe-1
         sse_customer_key: test123
+      ceph_s3:
+        sse_customer_key: cephssetest
+        targets:
+          - name: ceph-test
+            endpoint: https://rgw.test-region-1.cloud.sap
+            aws_access_key_id: cephkey
+            aws_secret_access_key: cephsecret
 mariadb:
   root_password: secret123
 
@@ -40,6 +47,9 @@ metisSync:
   backups:
     - name: "some-openstack-service"
       root_password: "some-secret"
+      sync_enabled: true
+      username: "repl"
+      password: "repl-secret"
       parse_schema: true
       databases:
         - "schema-one"
@@ -52,6 +62,15 @@ metisSync:
           cpu: 5000m
     - name: "other-openstack-service"
       root_password: "some-secret"
+      sync_enabled: true
+      username: "repl"
+      password: "repl-secret"
+      parse_schema: true
+      databases:
+        - "schema-one"
+    - name: "disabled-service"
+      root_password: "some-secret"
+      sync_enabled: false
       parse_schema: true
       databases:
         - "schema-one"
