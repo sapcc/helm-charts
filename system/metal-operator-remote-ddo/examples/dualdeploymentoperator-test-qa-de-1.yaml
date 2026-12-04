@@ -1,0 +1,77 @@
+# Representative DualDeploymentOperator CR used by tests/render-modes.sh to
+# render the operand chart twice (mode=seed, mode=shoot) and assert the object
+# sets. Mirrors the real kube-secrets CR (base + a-qa-de-1-style overlay) with
+# the metal-operator subchart re-keyed to the 0.8.x `.enabled` schema and the
+# three delivery transformations. NOT applied to any cluster — test fixture only.
+apiVersion: dual-deployment-operator.cc.sap/v1alpha1
+kind: DualDeploymentOperator
+metadata:
+  name: metal-operator-remote
+  namespace: shoot--cp--m-qa-de-1
+spec:
+  shootNamespace: kube-system
+  applyOrder: SeedFirst
+  shootAccess:
+    secretName: dual-deployment-operator-shoot-access
+  source:
+    repo: oci://keppel.eu-de-1.cloud.sap/ccloud-helm
+    name: metal-operator-remote-ddo
+    version: 0.2.0
+    helm:
+      values:
+        global:
+          region: qa-de-1
+          clusterType: cp
+          tld: cloud.sap
+          linkerd_enabled: false
+          linkerd_requested: false
+        webhookInjector:
+          repository: keppel.global.cloud.sap/i-cant-believe-its-not-cloud-infrastructure-dev/webhook-injector
+        controllerManager:
+          manager:
+            image:
+              repository: keppel.global.cloud.sap/ccloud-ghcr-io-mirror/ironcore-dev/metal-operator-controller-manager
+              tag: sha-23966a7
+            env:
+              KUBERNETES_CLUSTER_DOMAIN: cluster.local
+              KUBECONFIG: /var/run/remote-kubeconfig/kubeconfig
+            args:
+              - --mac-prefixes-file=/etc/macdb/macdb.yaml
+              - --probe-image=keppel.global.cloud.sap/ccloud-ghcr-io-mirror/ironcore-dev/metalprobe:v0.6.0
+              - --probe-os-image=keppel.global.cloud.sap/ccloud-ghcr-io-mirror/gardenlinux/gardenlinux-sci:2150.6.0-baremetal-capi-amd64-2150-6-0-297ce257
+              - --manager-namespace=metal-servers
+              - --dns-record-template-path=/etc/metal-operator/dns/bmc_dns.yaml
+              - --insecure=false
+              - --registry-url=https://metal-operator-remote.cp.qa-de-1.cloud.sap
+              - --enforce-first-boot
+              - --enforce-power-off
+        dnsRecordTemplate:
+          enabled: true
+          zone: cc.qa-de-1.cloud.sap
+      seedValues:
+        metal-operator-core:
+          enabled: false
+      shootValues:
+        metal-operator-core:
+          enabled: true
+          crd:            {enabled: true}
+          webhook:        {enabled: true}
+          manager:        {enabled: false}
+          serviceAccount: {enabled: false, name: metal-operator-controller-manager}
+          metrics:        {enabled: false}
+          certManager:    {enabled: false}
+          networkPolicy:  {enabled: false}
+      transformations:
+        - rewriteWebhookURL:
+            urlPrefix: https://metal-operator-remote-webhook-service:443
+        - patch:
+            target:
+              kind: ValidatingWebhookConfiguration
+            strategicMerge:
+              metadata:
+                labels:
+                  dual-deployment-operator.cc.sap/webhook-injector: metal-operator
+        - filterKinds:
+            kinds:
+              - DaemonSet
+            source: upstream
