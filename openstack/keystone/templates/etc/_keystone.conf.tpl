@@ -51,6 +51,9 @@ url = {{ required "missing global.api.cc_password.url" .Values.global.api.cc_pas
 {{- end }}
 {{- end }}
 
+[cc_repair_assignments]
+user_tolerance_days = {{ .Values.cron.userToleranceDays }}
+
 [cc_x509]
 trusted_issuer = CN=SAP SSO CA G2,O=SAP SE,L=Walldorf,C=DE
 user_domain_id_header: HTTP_X_USER_DOMAIN_ID
