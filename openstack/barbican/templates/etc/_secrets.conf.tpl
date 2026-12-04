@@ -36,13 +36,11 @@ pkek_cache_limit = {{ .Values.lunaclient.conn.pkek_cache_limit }}
 {{- end }}
 
 {{- if .Values.hsm.utimaco_hsm.enabled }}
-[hsm_partition_crypto_plugin:utimaco_hsm]
+[multitenant_p11_crypto_plugin:utimaco_hsm]
 library_path = {{ .Values.utimaco_hsm.library_path | include "resolve_secret" }}
-login = {{ .Values.utimaco_hsm.login | include "resolve_secret" }}
 mkek_label = {{ .Values.utimaco_hsm.mkek_label | include "resolve_secret" }}
 mkek_length = 32
 hmac_label = {{ .Values.utimaco_hsm.hmac_label | include "resolve_secret" }}
-slot_id = 0
 encryption_mechanism = {{ .Values.utimaco_hsm.encryption_mechanism }}
 pkek_cache_ttl = {{ .Values.utimaco_hsm.pkek_cache_ttl }}
 {{- end }}
