@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.44.2 - 2026/11/30
+* MariaDB version updated to [10.11.20](https://mariadb.com/docs/release-notes/community-server/10.11/10.11.20)
+* `maria-back-me-up` updated to `10.11-20261130133757`
+* updated sidecar images:
+  * `mysqld-exporter` updated to `v0.21.0`
+  * `user-credentials-updater` updated to `python3.13-alpine3.24-20261112052137`
+* chart version bumped
+
 ## v0.44.1 - 2026/10/15
 * move the `metrics` (mysqld-exporter) sidecar probes to `metrics.livenessProbe` / `metrics.readinessProbe`; leave them empty by default
   * MariaDB readiness depends on the metrics sidecar readiness
