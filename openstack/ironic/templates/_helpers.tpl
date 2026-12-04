@@ -66,3 +66,15 @@ Params:
 {{- $params := dict "valueName" "service_users" "usersMap" .Values.service_users "key" "password" }}
 {{- include "ironic.helpers.default_user_value" $params }}
 {{- end }}
+
+{{- define "ironic.reloader.secrets" -}}
+{{- $ctx := .ctx -}}
+{{- $names := list -}}
+{{- if ne (.withSecrets | toString) "false" -}}
+{{- $names = append $names (printf "%s-secrets" $ctx.Release.Name) -}}
+{{- end -}}
+{{- if $ctx.Values.proxysql.mode -}}
+{{- $names = append $names (printf "%s-proxysql-etc" $ctx.Release.Name) -}}
+{{- end -}}
+{{- $names | join "," -}}
+{{- end }}
