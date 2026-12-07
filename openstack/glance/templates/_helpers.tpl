@@ -15,12 +15,19 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- printf "%s-%s" .Release.Name $name | trunc 63 | replace "_" "-" | trimSuffix "-" -}}
 {{- end -}}
 
-{{- define "job_name" }}
+{{- define "glance.job_name" }}
   {{- $name := index . 1 }}
+  {{- $skipHash := false }}
+  {{- if gt (len .) 2 }}
+    {{- $skipHash = index . 2 }}
+  {{- end }}
   {{- with index . 0 }}
-    {{- $bin := include "utils.proxysql.proxysql_signal_stop_script" . | trim }}
-    {{- $all := list $bin (include "utils.proxysql.job_pod_settings" . ) (include "utils.proxysql.volume_mount" . ) (include "utils.proxysql.container" . ) (include "utils.proxysql.volumes" .) (tuple . (dict) | include "utils.snippets.kubernetes_entrypoint_init_container") (include "utils.trust_bundle.volume_mount" . ) (include "utils.trust_bundle.volumes" . ) (include "utils.trust_bundle.env" . )  | join "\n" }}
-    {{- $hash := empty .Values.proxysql.mode | ternary $bin $all | sha256sum }}
+    {{- $hash := "" }}
+    {{- if not $skipHash }}
+      {{- $job := printf "glance.%s_job" ($name | replace "-" "_") }}
+      {{- $content := list (tuple . true | include $job) }}
+      {{- $hash = $content | join "\n" | sha256sum }}
+    {{- end }}
 {{- .Release.Name }}-{{ $name }}-{{ substr 0 4 $hash }}-{{ .Values.imageVersion | required "Please set glance.imageVersion or similar"}}
   {{- end }}
 {{- end }}
