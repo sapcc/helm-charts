@@ -43,6 +43,7 @@ data:
     - "indices:admin/create"
     - "indices:data/write/bulk*"
     - "indices:data/write/index"
+{{- if .Values.global.data_stream.jump.enabled }}
 jump:
   reserved: false
   cluster_permissions:
@@ -63,6 +64,7 @@ jump:
     - "indices:admin/create"
     - "indices:data/write/bulk*"
     - "indices:data/write/index"
+{{- end }}
 storage:
   reserved: false
   cluster_permissions:
@@ -235,9 +237,11 @@ complex-role:
     - "logs-swift-datastream"
     - "logs-swift-datastream-deadletter"
     - "logs-swift-ds"
+{{- if .Values.global.data_stream.jump.enabled }}
     - "jump-datastream"
     - "jump-datastream-deadletter"
     - "jump-ds"
+{{- end }}
     - "deployments-datastream"
     - "deployments-datastream-deadletter"
     - "deployments-ds"
@@ -284,7 +288,9 @@ promrole:
     - "logs-datastream"
     - "storage-datastream"
     - "logs-swift-datastream"
+{{- if .Values.global.data_stream.jump.enabled }}
     - "jump-datastream"
+{{- end }}
     - "deployments-datastream"
     - "cronus-datastream"
     - "alerts-sem-datastream"
