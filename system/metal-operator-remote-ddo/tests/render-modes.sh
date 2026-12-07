@@ -126,11 +126,16 @@ if deployment is not None:
     expect(any(container.get("name") == "webhook-injector" for container in init_containers), "seed Deployment includes webhook-injector initContainer")
 
 expect(find_doc(seed_docs, "Secret", "macdb") is not None, "seed render contains Secret/macdb")
-expect(find_doc(seed_docs, "Service", "metal-operator-metal-registry-service") is not None, "seed render contains Service/metal-operator-metal-registry-service")
+# metalRegistryService.enabled defaults false (upstream dropped the Initial->Discovery
+# registry server, helm-charts #13540), so its Service and Ingress are absent by default.
+expect(find_doc(seed_docs, "Service", "metal-operator-metal-registry-service") is None, "seed render omits Service/metal-operator-metal-registry-service (registry off by default)")
 expect(find_doc(seed_docs, "Service", "metal-operator-remote-webhook-service") is not None, "seed render contains Service/metal-operator-remote-webhook-service")
-expect(len(docs_of_kind(seed_docs, "Ingress")) >= 1, "seed render contains an Ingress")
-expect(len(docs_of_kind(seed_docs, "NetworkPolicy")) == 6, "seed render contains exactly 6 NetworkPolicy objects")
+expect(len(docs_of_kind(seed_docs, "Ingress")) == 0, "seed render omits Ingress (registry off by default)")
+expect(len(docs_of_kind(seed_docs, "NetworkPolicy")) == 5, "seed render contains exactly 5 NetworkPolicy objects")
 expect(find_doc(seed_docs, "ConfigMap", "remote-kubeconfig") is not None, "seed render contains ConfigMap/remote-kubeconfig")
+# metaldata runs seed-local (prod parity: DaemonSet on the CP-hosting seed, RBAC on shoot).
+expect(find_doc(seed_docs, "DaemonSet", "metal-operator-metaldata") is not None, "seed render contains DaemonSet/metal-operator-metaldata")
+expect(find_doc(seed_docs, "ServiceAccount", "metal-operator-metaldata") is not None, "seed render contains ServiceAccount/metal-operator-metaldata")
 expect(len(docs_of_kind(seed_docs, "ValidatingWebhookConfiguration")) == 0, "seed render omits ValidatingWebhookConfiguration")
 expect(len(docs_of_kind(seed_docs, "Namespace")) == 0, "seed render omits Namespace")
 expect(len(docs_of_kind(seed_docs, "ClusterRole")) == 0, "seed render omits ClusterRole")
@@ -157,6 +162,12 @@ if vwcs:
 expect(find_doc(shoot_docs, "Namespace", "metal-servers") is not None, "shoot render contains Namespace/metal-servers")
 expect(len(docs_of_kind(shoot_docs, "ClusterRoleBinding")) >= 4, "shoot render contains at least 4 ClusterRoleBinding objects")
 expect(find_doc(shoot_docs, "ClusterRole", "metal-api-viewer") is not None, "shoot render contains ClusterRole/metal-api-viewer")
+# item B: the servermaintenance-editor-role ClusterRole is now defined by this chart
+# (previously a dangling roleRef resolved only by the legacy release).
+expect(find_doc(shoot_docs, "ClusterRole", "servermaintenance-editor-role") is not None, "shoot render contains ClusterRole/servermaintenance-editor-role")
+# metaldata RBAC is delivered to the shoot (the DaemonSet itself runs seed-local and is
+# dropped from the shoot delivery by the CR filterKinds[DaemonSet] transformation).
+expect(find_doc(shoot_docs, "ClusterRole", "metal-operator-metaldata-role") is not None, "shoot render contains ClusterRole/metal-operator-metaldata-role")
 expect(find_doc(shoot_docs, "ClusterRole", "metal-operator-webhook-injector") is not None, "shoot render contains ClusterRole/metal-operator-webhook-injector")
 expect(find_doc(shoot_docs, "ClusterRoleBinding", "metal-operator-webhook-injector-rolebinding") is not None, "shoot render contains ClusterRoleBinding/metal-operator-webhook-injector-rolebinding")
 expect(find_doc(shoot_docs, "ClusterRoleBinding", "cc:oidc-ias-admin") is not None, "shoot render contains ClusterRoleBinding/cc:oidc-ias-admin")
