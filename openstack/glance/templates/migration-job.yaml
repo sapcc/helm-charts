@@ -1,10 +1,18 @@
+{{- define "glance.migration_job" }}
+{{- $envAll := . }}
+{{- $skipHash := false }}
+{{- if kindIs "slice" . }}
+  {{- $envAll = index . 0 }}
+  {{- $skipHash = index . 1 }}
+{{- end }}
+{{- with $envAll }}
 apiVersion: batch/v1
 kind: Job
 metadata:
   # since this name changes with every image change, removal and creation of
   # this Job happens on nearly every deployment. Check the helm-chart changes
   # to see if this needs more review.
-  name: {{ tuple . "migration-job" | include "job_name" }}
+  name: {{ tuple . "migration" $skipHash | include "glance.job_name" }}
   labels:
     app: {{ template "name" . }}
     chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
@@ -20,8 +28,8 @@ spec:
 {{ tuple . "glance" "migration" | include "helm-toolkit.snippets.kubernetes_metadata_labels" | indent 8 }}
       annotations:
         chart-version: {{.Chart.Version}}
-        checksum/etc-configmap.conf: {{ include (print $.Template.BasePath "/etc-configmap.yaml") . | sha256sum }}
-        secrets-hash: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        checksum/etc-configmap.conf: {{ include (print .Template.BasePath "/etc-configmap.yaml") . | sha256sum }}
+        secrets-hash: {{ include (print .Template.BasePath "/secrets.yaml") . | sha256sum }}
 {{- include "utils.linkerd.pod_and_service_annotation" . | indent 8 }}
     spec:
       {{- if .Values.rbac.enabled }}
@@ -101,3 +109,7 @@ spec:
           secretName: {{ .Release.Name }}-secrets
       {{- include "utils.proxysql.volumes" . | indent 6 }}
       {{- include "utils.trust_bundle.volumes" . | indent 6 }}
+{{- end }}
+{{- end }}
+
+{{- include "glance.migration_job" . }}
