@@ -64,7 +64,7 @@ spec:
         AnonymousAuthConfigurableEndpoints: true
       structuredAuthentication:
         configMapName: {{ printf "sci-k8s-%s-auth-%s" $zone $key }}
-      {{- if $cluster.auditing.enabled }}
+      {{- if and $cluster.auditing $cluster.auditing.enabled }}
       auditConfig:
         auditPolicy:
           configMapRef:
@@ -86,7 +86,7 @@ spec:
     confineSpecUpdateRollout: true
     {{- include "maintenanceWindow" $cluster.tier | nindent 4 }}
   {{- end }}
-  {{- if $cluster.auditing.enabled }}
+  {{- if and $cluster.auditing $cluster.auditing.enabled }}
   extensions:
   - type: auditing
     providerConfig:
@@ -104,7 +104,7 @@ spec:
       apiVersion: v1
       kind: Secret
       name: {{ printf "extraignition-%s-%s" $zone $key }}
-  {{- if $cluster.auditing.enabled }}
+  {{- if and $cluster.auditing $cluster.auditing.enabled }}
   - name: auditing-mtls
     resourceRef:
       apiVersion: v1
