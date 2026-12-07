@@ -2,7 +2,11 @@
 log_config_append = /etc/cinder/logging.ini
 {{ include "ini_sections.logging_format" . }}
 
+{{- if .Values.backup_swift_use_rgw }}
+backup_swift_url = https://rgw.st1.{{.Values.global.region}}.{{.Values.global.tld}}/swift/v1/AUTH_
+{{- else }}
 backup_swift_url = https://objectstore-3.{{.Values.global.region}}.{{.Values.global.tld}}:443/v1/AUTH_
+{{- end }}
 backup_swift_auth_version = 2
 backup_driver = cinder.backup.drivers.swift.SwiftBackupDriver
 
