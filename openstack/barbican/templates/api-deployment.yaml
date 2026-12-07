@@ -246,6 +246,10 @@ spec:
               readOnly: true
             {{- end }}
             {{- if .Values.hsm.utimaco_hsm.enabled }}
+            - name: hsm-config-key
+              mountPath: /mnt/secrets/hsm-config-key
+              subPath: hsm-config-key
+              readOnly: true
             - name: utimaco-volume
               mountPath: /utimaco/
             {{- end }}
@@ -395,6 +399,13 @@ spec:
           emptyDir: {}
         {{ end }}
         {{- if .Values.hsm.utimaco_hsm.enabled }}
+        - name: hsm-config-key
+          secret:
+            secretName: {{ .Release.Name }}-secrets
+            defaultMode: 0400
+            items:
+            - key: hsm-config-key
+              path: hsm-config-key
         - name: hsm-utimaco
           secret:
             secretName: {{ .Release.Name }}-secrets
