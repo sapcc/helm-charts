@@ -1,6 +1,7 @@
-{{- if .Values.edmzShoots -}}
-{{- range $key, $cluster := .Values.edmzShoots }}
-{{- $cmName := printf "sci-k8s-edmz-auth-%s" $key }}
+{{- $zone := required "zone is required (edmz|rdmz|…)" $.Values.zone -}}
+{{- if .Values.shoots -}}
+{{- range $key, $cluster := .Values.shoots }}
+{{- $cmName := printf "sci-k8s-%s-auth-%s" $zone $key }}
 {{- if not (lookup "v1" "ConfigMap" $.Release.Namespace $cmName) }}
 apiVersion: v1
 kind: ConfigMap
