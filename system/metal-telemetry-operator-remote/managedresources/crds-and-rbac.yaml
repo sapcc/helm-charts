@@ -1,5 +1,65 @@
 ---
-# Source: metal-telemetry-operator/crds/crds.yaml
+# Source: metal-telemetry-operator/templates/rbac/controller-manager.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  labels:
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: metal-telemetry-operator
+    helm.sh/chart: metal-telemetry-operator-0.0.1-20261203164312-9399997-crds
+    app.kubernetes.io/instance: metal-telemetry-operator
+  name: metal-telemetry-operator-controller-manager
+  namespace: kube-system
+---
+# Source: metal-telemetry-operator/templates/extras/extra-objects.yaml
+apiVersion: v1
+data:
+  config.yaml: |
+    apiVersion: telemetry.metal.ironcore.dev/v1alpha1
+    reconcileInterval: "10m"
+    testEventInterval: "1m"
+    testEventTimeout: "5m"
+    testEventOverrides:
+      - vendor: "HPE"
+        models:
+          - "iLO 6"
+          - "iLO 7"
+        messageId: "iLOEvents.1.0.TestAlert"
+        severity: "OK"
+        originOfCondition: "/redfish/v1/Managers/1"
+      - vendor: "Dell"
+        models:
+          - "16G Monolithic"
+        messageId: "LOG006"
+        receiveMessageId: "IDRAC.2.9.LOG006"
+        severity: "Informational"
+      - vendor: "Dell"
+        models:
+          - "17G Monolithic"
+        messageId: "Base.1.0.TestMessage"
+        severity: "Informational"
+      - vendor: "Lenovo"
+        models:
+          - "Lenovo XClarity Controller"
+        messageId: "EventRegistry.1.0.0.FQXSPCA0012I"
+      - vendor: "Lenovo"
+        models:
+          - "Lenovo XClarity Controller 3"
+        messageId: "Base.1.0.TestMessage"
+      - vendor: "BULL"
+        models:
+          - "OpenBmc"
+        messageId: "OpenBMC.0.1.BMCBooted"
+    excludeHardware:
+      - vendor: "Fsas"
+        models:
+          - "*"
+kind: ConfigMap
+metadata:
+  name: metal-telemetry-operator-bmc-config
+  namespace: kube-system
+---
+# Source: metal-telemetry-operator/templates/crd/bmctelemetries.telemetry.metal.ironcore.dev.yaml
 apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
@@ -180,66 +240,6 @@ spec:
       subresources:
         status: {}
 ---
-# Source: metal-telemetry-operator/templates/rbac/controller-manager.yaml
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  labels:
-    app.kubernetes.io/managed-by: Helm
-    app.kubernetes.io/name: metal-telemetry-operator
-    helm.sh/chart: metal-telemetry-operator-0.0.1-20261127143229-6c3e494
-    app.kubernetes.io/instance: metal-telemetry-operator
-  name: metal-telemetry-operator-controller-manager
-  namespace: kube-system
----
-# Source: metal-telemetry-operator/templates/extra-objects.yaml
-apiVersion: v1
-data:
-  config.yaml: |
-    apiVersion: telemetry.metal.ironcore.dev/v1alpha1
-    reconcileInterval: "10m"
-    testEventInterval: "1m"
-    testEventTimeout: "5m"
-    testEventOverrides:
-      - vendor: "HPE"
-        models:
-          - "iLO 6"
-          - "iLO 7"
-        messageId: "iLOEvents.1.0.TestAlert"
-        severity: "OK"
-        originOfCondition: "/redfish/v1/Managers/1"
-      - vendor: "Dell"
-        models:
-          - "16G Monolithic"
-        messageId: "LOG006"
-        receiveMessageId: "IDRAC.2.9.LOG006"
-        severity: "Informational"
-      - vendor: "Dell"
-        models:
-          - "17G Monolithic"
-        messageId: "Base.1.0.TestMessage"
-        severity: "Informational"
-      - vendor: "Lenovo"
-        models:
-          - "Lenovo XClarity Controller"
-        messageId: "EventRegistry.1.0.0.FQXSPCA0012I"
-      - vendor: "Lenovo"
-        models:
-          - "Lenovo XClarity Controller 3"
-        messageId: "Base.1.0.TestMessage"
-      - vendor: "BULL"
-        models:
-          - "OpenBmc"
-        messageId: "OpenBMC.0.1.BMCBooted"
-    excludeHardware:
-      - vendor: "Fsas"
-        models:
-          - "*"
-kind: ConfigMap
-metadata:
-  name: metal-telemetry-operator-bmc-config
-  namespace: kube-system
----
 # Source: metal-telemetry-operator/templates/rbac/manager-role.yaml
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -261,6 +261,8 @@ rules:
     verbs:
       - create
       - get
+      - list
+      - watch
   - apiGroups:
       - ""
       - events.k8s.io
@@ -269,6 +271,14 @@ rules:
     verbs:
       - create
       - patch
+  - apiGroups:
+      - certificates.k8s.io
+    resources:
+      - clustertrustbundles
+    verbs:
+      - get
+      - list
+      - watch
   - apiGroups:
       - metal.ironcore.dev
     resources:
@@ -320,7 +330,7 @@ metadata:
   labels:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: metal-telemetry-operator
-    helm.sh/chart: metal-telemetry-operator-0.0.1-20261127143229-6c3e494
+    helm.sh/chart: metal-telemetry-operator-0.0.1-20261203164312-9399997-crds
     app.kubernetes.io/instance: metal-telemetry-operator
   name: metal-telemetry-operator-manager-rolebinding
 roleRef:
