@@ -261,7 +261,7 @@ build-metaldhcp-remote:
 		> metaldhcp-remote/managedresources/crds.yaml
 	@helm template metaldhcp metaldhcp-remote/charts/metaldhcp*.tgz \
 		--set namespace=kube-system \
-		--set fullnameOverride=metaldhcp-remote \
+		--set fullnameOverride=$(shell yq '.metaldhcp.fullnameOverride' metaldhcp-remote/values.yaml) \
 		-n kube-system | \
 		yq eval 'select(.kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
 		yq eval 'del(.metadata.labels)' - \
