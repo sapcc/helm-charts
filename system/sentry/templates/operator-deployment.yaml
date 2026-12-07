@@ -1,19 +1,24 @@
-{{ if .Values.operator.enabled -}}
+{{- if .Values.operator.enabled -}}
 kind: Deployment
 apiVersion: apps/v1
 metadata:
-  name: {{ template "fullname" . }}-operator
+  name: {{ template "sentry.fullname" . }}-operator
   labels:
-    chart: "{{ .Chart.Name }}-{{ .Chart.Version }}"
+    app: {{ template "sentry.fullname" . }}-operator
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}"
+    release: "{{ .Release.Name }}"
+    heritage: "{{ .Release.Service }}"
+    alert-tier: os
+    alert-service: sentry
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app: {{ template "fullname" . }}-operator
+      app: {{ template "sentry.fullname" . }}-operator
   template:
     metadata:
       labels:
-        app: {{ template "fullname" . }}-operator
+        app: {{ template "sentry.fullname" . }}-operator
         alert-tier: os
         alert-service: sentry
     spec:
@@ -22,23 +27,23 @@ spec:
       {{- end }}
       containers:
         - name: operator
-          image: "{{required ".Values.global.registry is missing" .Values.global.registry }}/{{ required ".Values.operator.image.repository is missing" .Values.operator.image.repository }}:{{ required ".Values.operator.image.tag is missing" .Values.operator.image.tag }}"
+          image: "{{ required ".Values.global.registry is missing" .Values.global.registry }}/{{ required ".Values.operator.image.repository is missing" .Values.operator.image.repository }}:{{ required ".Values.operator.image.tag is missing" .Values.operator.image.tag }}"
           imagePullPolicy: {{ .Values.operator.image.pullPolicy }}
           env:
             - name: SENTRY_ENDPOINT
-              value: {{ .Values.operator.sentryEndpoint }}
+              value: {{ required ".Values.operator.sentryEndpoint is required when operator.enabled=true" .Values.operator.sentryEndpoint }}
             - name: SENTRY_TOKEN
               valueFrom:
                 secretKeyRef:
-                  name: {{ template "fullname" . }}
+                  name: {{ template "sentry.fullname" . }}
                   key: admin-api-token
             - name: SENTRY_ORGANIZATION
-              value: {{ .Values.organizationSlug }}
+              value: {{ required ".Values.organizationSlug is required" .Values.organizationSlug }}
           resources:
             requests:
-              cpu: {{ .Values.sentry.resources.requests.cpu | quote }}
-              memory: {{ .Values.sentry.resources.requests.memory | quote }}
+              cpu: "100m"
+              memory: 128Mi
             limits:
-              cpu: {{ .Values.sentry.resources.limits.cpu | quote }}
-              memory: {{ .Values.sentry.resources.limits.memory | quote }}
+              cpu: "200m"
+              memory: 256Mi
 {{- end }}
