@@ -8,7 +8,8 @@
     {{- $hash := "" }}
     {{- if not $skipHash }}
       {{- $job := printf "placement.%s_job" ($name | replace "-" "_") }}
-      {{- $hash = tuple . true | include $job  | sha256sum }}
+      {{- $content := list (tuple . true | include $job) (include (print .Template.BasePath "/etc-configmap.yaml") .) (include (print .Template.BasePath "/secrets.yaml") .) (include "proxysql_secret" .) }}
+      {{- $hash = $content | join "\n" | sha256sum }}
     {{- end }}
 {{- .Release.Name }}-{{ $name }}-{{ substr 0 4 $hash }}-{{ .Values.imageVersion | required "Please set .imageVersion or similar" }}
   {{- end }}
