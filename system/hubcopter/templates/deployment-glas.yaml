@@ -37,6 +37,12 @@ spec:
         - name: cache
           persistentVolumeClaim:
             claimName: glas-cache-10gib
+        - name: github-app
+          secret:
+            secretName: glas-secret
+            items:
+              - key: github_app_private_key
+                path: private-key.pem
       initContainers:
         - name: chown
           securityContext:
@@ -56,11 +62,10 @@ spec:
           env:
             - name:  GLAS_DEBUG
               value: 'true'
-            - name: GLAS_GITHUB_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: glas-secret
-                  key: github_token
+            - name: GLAS_GITHUB_APP_ID
+              value: {{ required ".Values.hubcopter.github_app.id is missing" .Values.hubcopter.github_app.id | quote }}
+            - name: GLAS_GITHUB_APP_PRIVATE_KEY_FILE
+              value: /etc/glas/github-app/private-key.pem
             - name:  GLAS_STATE_DIR
               value: '/tmp/glas'
           securityContext:
@@ -68,6 +73,9 @@ spec:
           volumeMounts:
             - name: cache
               mountPath: /tmp/glas
+            - name: github-app
+              mountPath: /etc/glas/github-app
+              readOnly: true
           livenessProbe:
             httpGet:
               path: /healthcheck
