@@ -21,7 +21,7 @@ host = https://{{ include "ironic_inspector_endpoint_host_public" .}}
 
 [ironic]
 region_name = {{.Values.global.region}}
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
+auth_url = https://{{include "keystone_api_endpoint_host_public" .}}/v3
 auth_type = v3password
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
@@ -56,7 +56,6 @@ driver = noop
 
 [keystone_authtoken]
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
 auth_type = v3password
 auth_interface = internal
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
