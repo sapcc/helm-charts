@@ -1,0 +1,56 @@
+{{- if .Values.nginx.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ template "sentry.fullname" . }}-nginx
+  labels:
+    app: {{ template "sentry.fullname" . }}-nginx
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}"
+    release: "{{ .Release.Name }}"
+    heritage: "{{ .Release.Service }}"
+    alert-tier: os
+    alert-service: sentry
+spec:
+  replicas: {{ .Values.nginx.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ template "sentry.fullname" . }}
+      role: nginx
+  template:
+    metadata:
+      labels:
+        app: {{ template "sentry.fullname" . }}
+        role: nginx
+        alert-tier: os
+        alert-service: sentry
+    spec:
+      containers:
+      - name: nginx
+        image: "{{ .Values.nginx.image.repository }}:{{ .Values.nginx.image.tag }}"
+        imagePullPolicy: {{ .Values.nginx.image.pullPolicy }}
+        ports:
+        - containerPort: {{ template "nginx.port" . }}
+          name: http
+        volumeMounts:
+        - name: nginx-config
+          mountPath: /etc/nginx/conf.d
+          readOnly: true
+        livenessProbe:
+          tcpSocket:
+            port: {{ template "nginx.port" . }}
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /_health/
+            port: {{ template "nginx.port" . }}
+          initialDelaySeconds: 5
+          periodSeconds: 10
+          failureThreshold: 3
+        resources:
+{{ toYaml .Values.nginx.resources | indent 12 }}
+      volumes:
+      - name: nginx-config
+        configMap:
+          name: {{ template "sentry.fullname" . }}-nginx
+{{- end }}
