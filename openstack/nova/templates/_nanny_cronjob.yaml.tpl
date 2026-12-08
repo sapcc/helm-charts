@@ -76,6 +76,7 @@ spec:
             {{- end }}
             - name: PYTHONWARNINGS
               value: {{ .Values.python_warnings | quote }}
+            {{- include "utils.trust_bundle.env" . | indent 12 }}
             volumeMounts:
             - mountPath: /etc/nova
               name: nova-etc

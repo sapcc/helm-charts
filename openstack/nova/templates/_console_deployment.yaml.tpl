@@ -102,6 +102,7 @@ spec:
         - name: PYTHONWARNINGS
           value: {{ .Values.python_warnings | quote }}
 {{- end }}
+        {{- include "utils.trust_bundle.env" . | indent 8 }}
         ports:
         - name: {{ $type }}
           containerPort: {{ $config.portInternal }}
