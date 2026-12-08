@@ -113,26 +113,24 @@ spec:
             secretKeyRef:
               name: mariadb-sync-secrets
               key: metisAdminPW
+{{- if $.Values.metisSync.swift.enabled }}
         - name: "OPENSTACK_PASSWORD"
           valueFrom:
             secretKeyRef:
               name: mariadb-sync-secrets
               key: openstackPW
-        - name: "AWS_ACCESS_KEY_ID"
+{{- end }}
+{{- range $s := (include "sync.s3Sources" $ | fromYaml).sources }}
+{{- $vars := list "ACCESS_KEY_ID" "SECRET_ACCESS_KEY" }}
+{{- if $s.sseCustomerKey }}{{ $vars = append $vars "SSE_CUSTOMER_KEY" }}{{ end }}
+{{- range $v := $vars }}
+        - name: "{{ $s.envPrefix }}_{{ $v }}"
           valueFrom:
             secretKeyRef:
               name: mariadb-sync-secrets
-              key: awsAccessKeyID
-        - name: "AWS_SECRET_ACCESS_KEY"
-          valueFrom:
-            secretKeyRef:
-              name: mariadb-sync-secrets
-              key: awsSecretAccessKey
-        - name: "SSE_CUSTOMER_KEY"
-          valueFrom:
-            secretKeyRef:
-              name: mariadb-sync-secrets
-              key: awsS3SSECustomerKey
+              key: "{{ $s.envPrefix }}_{{ $v }}"
+{{- end }}
+{{- end }}
         volumeMounts:
         - name: mariadb-sync-etc
           mountPath: /etc/config
