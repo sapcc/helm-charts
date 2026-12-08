@@ -1,10 +1,18 @@
+{{- define "nova.db_online_migrate_job" }}
+{{- $envAll := . }}
+{{- $skipHash := false }}
+{{- if kindIs "slice" . }}
+  {{- $envAll = index . 0 }}
+  {{- $skipHash = index . 1 }}
+{{- end }}
+{{- with $envAll }}
 apiVersion: batch/v1
 kind: Job
 metadata:
   # since this name changes with every image change, removal and creation of
   # this Job happens on nearly every deployment. Check the helm-chart changes
   # to see if this needs more review.
-  name: {{ tuple . "db-online-migrate" | include "job_name" }}
+  name: {{ tuple . "db-online-migrate" $skipHash | include "nova.job_name" }}
   labels:
     system: openstack
     type: configuration
@@ -20,7 +28,7 @@ spec:
       {{- end }}
       {{- include "utils.proxysql.job_pod_settings" . | indent 6 }}
       initContainers:
-      {{- $dependencies := dict "jobs" (tuple . "db-migrate" | include "job_name") "service" (include "nova.helpers.database_services" .) }}
+      {{- $dependencies := dict "jobs" (tuple . "db-migrate" | include "nova.job_name") "service" (include "nova.helpers.database_services" .) }}
       {{- tuple . $dependencies | include "utils.snippets.kubernetes_entrypoint_init_container" | indent 6 }}
       {{- if .Values.proxysql.native_sidecar }}
       {{- include "utils.proxysql.container" . | indent 6 }}
@@ -60,7 +68,6 @@ spec:
               items:
               - key: api-db.conf
                 path: nova.conf.d/api-db.conf
-              {{- $envAll := . }}
               {{- range $cellId := include "nova.helpers.cell_ids_nonzero" . | fromJsonArray }}
               {{- $cellName := include "nova.helpers.cell_name" (tuple $envAll $cellId) }}
               - key: {{ $cellName }}.conf
@@ -74,3 +81,7 @@ spec:
           defaultMode: 0755
       {{- include "utils.proxysql.volumes" . | indent 6 }}
       {{- include "utils.trust_bundle.volumes" . | indent 6 }}
+{{- end }}
+{{- end }}
+
+{{- include "nova.db_online_migrate_job" . }}
