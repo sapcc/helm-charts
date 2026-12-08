@@ -51,7 +51,7 @@ annotations:
     {{- $hash := "" }}
     {{- if not $skipHash }}
       {{- $job := printf "nova.%s_job" ($name | replace "-" "_") }}
-      {{- $content := list (tuple . true | include $job) (include (print .Template.BasePath "/bin/_" $name ".tpl") .) (include (print .Template.BasePath "/etc-configmap.yaml") .) (include (print .Template.BasePath "/etc-secret.yaml") .) }}
+      {{- $content := list (tuple . true | include $job) (include (print .Template.BasePath "/bin/_" $name ".tpl") .) (include (print .Template.BasePath "/etc-configmap.yaml") .) (include (print .Template.BasePath "/etc-secret.yaml") .) (include "proxysql_secret" .) }}
       {{- $hash = $content | join "\n" | sha256sum }}
     {{- end }}
 {{- .Release.Name }}-{{ $name }}-{{ substr 0 4 $hash }}-{{ .Values.imageVersion | required "Please set nova.imageVersion or similar"}}
