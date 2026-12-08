@@ -1,3 +1,4 @@
+{{- if $.Values.master_server }}
 {{- if $.Values.tsig }}
 server {{ $.Values.master_server }} {
  keys {{ $.Values.tsig.keyname }};
@@ -6,6 +7,7 @@ server {{ $.Values.master_server }} {
 server {{ $.Values.master_server }} {
  keys {{ tpl ( $.Values.tsig_key_name | default "tsig-key" ) $ }};
 };
+{{- end }}
 {{- end }}
 
 include "/etc/bind/tsig.keys";
