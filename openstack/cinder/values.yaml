@@ -136,6 +136,19 @@ sap_allow_independent_clone: True
 
 backup_swift_use_rgw: false
 
+# Run cinder-backup inside the cinder-volume pods instead of the standalone
+# cinder-volume-backup deployments: only the volume pods can reach every
+# storage backend. The sidecar registers as the volume host, so
+# backup_use_same_host has to be enabled before the standalone backup
+# deployments are removed.
+backup_use_same_host: false
+backup_sidecar:
+  enabled: true
+  # Explicitly listed config file beats config-dir, where secrets.conf sets
+  # max_pool_size = 50 and max_overflow = -1.
+  max_pool_size: 2
+  max_overflow: 2
+
 rpc_ping_enabled: true
 
 nanny:

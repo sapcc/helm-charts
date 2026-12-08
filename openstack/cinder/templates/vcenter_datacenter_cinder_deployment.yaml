@@ -140,6 +140,84 @@ template: |
         {{- if not .Values.proxysql.native_sidecar }}
         {{- tuple . (.Values.proxysql.volume.scale | default 1 | int) | include "utils.proxysql.container" | indent 8 }}
         {{- end }}
+        {{- if .Values.backup_sidecar.enabled }}
+        # cinder-backup in the volume pod: only the volume pods can reach every
+        # storage backend, the standalone backup pods cannot.
+        - name: cinder-backup
+          image: {{required ".Values.global.registry is missing" .Values.global.registry}}/loci-cinder:{{.Values.imageVersionCinderVolumeBackup | default .Values.imageVersion | required "Please set cinder.imageVersion or similar" }}
+          imagePullPolicy: {{ required ".Values.global.imagePullPolicy is missing" .Values.global.imagePullPolicy }}
+          securityContext:
+            capabilities:
+              add:
+              - SYS_ADMIN
+              - NET_ADMIN
+              - FOWNER
+              - DAC_READ_SEARCH
+              - DAC_OVERRIDE
+              - CHOWN
+          command:
+          - dumb-init
+          - cinder-backup
+          args:
+          - --config-file
+          - /etc/cinder/cinder.conf
+          - --config-file
+          - /etc/cinder/cinder-backup.conf
+          - --config-file
+          - /etc/cinder/backup-tuning.conf
+          env:
+          {{- if .Values.sentry.enabled }}
+          - name: SENTRY_DSN
+            valueFrom:
+              secretKeyRef:
+                name: sentry
+                key: {{ .Chart.Name }}.DSN.python
+          {{- end }}
+          - name: PYTHONWARNINGS
+            value: 'ignore:Unverified HTTPS request'
+          livenessProbe:
+            exec:
+              command: ["openstack-agent-liveness", "--component", "cinder", "--config-file", "/etc/cinder/cinder.conf", "--config-file", "/etc/cinder/cinder-backup.conf", "--config-file", "/etc/cinder/cinder.conf.d/secrets.conf"]
+            initialDelaySeconds: 60
+            periodSeconds: 60
+            timeoutSeconds: 20
+          volumeMounts:
+          - name: etccinder
+            mountPath: /etc/cinder
+          - name: cinder-etc
+            mountPath: /etc/cinder/cinder.conf
+            subPath: cinder.conf
+            readOnly: true
+          - name: cinder-etc-confd
+            mountPath: /etc/cinder/cinder.conf.d
+          - name: cinder-etc
+            mountPath: /etc/cinder/policy.yaml
+            subPath: policy.yaml
+            readOnly: true
+          - name: cinder-etc
+            mountPath: /etc/cinder/rootwrap.conf
+            subPath: rootwrap.conf
+            readOnly: true
+          - name: cinder-etc
+            mountPath: /etc/cinder/rootwrap.d/volume.filters
+            subPath: volume.filters
+            readOnly: true
+          - name: cinder-etc
+            mountPath: /etc/cinder/logging.ini
+            subPath: logging.ini
+            readOnly: true
+          - name: cinder-etc
+            mountPath: /etc/sudoers
+            subPath: sudoers
+            readOnly: true
+          - name: backup-sidecar-config
+            mountPath: /etc/cinder/cinder-backup.conf
+            subPath: cinder-backup.conf
+          - name: backup-tuning
+            mountPath: /etc/cinder/backup-tuning.conf
+            subPath: backup-tuning.conf
+          {{- include "utils.proxysql.volume_mount" . | indent 10 }}
+        {{- end }}
         {{- include "jaeger_agent_sidecar" . | indent 8 }}
         volumes:
         - name: etccinder
@@ -153,6 +231,14 @@ template: |
         - name: volume-config
           secret:
             secretName: volume-vmware-{= name =}
+        {{- if .Values.backup_sidecar.enabled }}
+        - name: backup-sidecar-config
+          configMap:
+            name: backup-sidecar-vmware-{= name =}
+        - name: backup-tuning
+          configMap:
+            name: {{ .Release.Name }}-backup-pool-tuning
+        {{- end }}
         {{- include "utils.proxysql.volumes" . | indent 8 }}
         {{- include "utils.coordination.volumes" . | indent 8 }}
 {{- end }}
