@@ -17,10 +17,10 @@ metadata:
     secret.reloader.stakater.com/reload: {{ include "ironic.reloader.secrets" (dict "ctx" .) | quote }}
     deployment.reloader.stakater.com/pause-period: "60s"
 spec:
-  replicas: {{ $conductor.replicas | default 1 }}
+  replicas: {{ .Values.conductor.replicas }}
   revisionHistoryLimit: {{ .Values.pod.lifecycle.upgrades.deployments.revisionHistory }}
   strategy:
-  {{- if gt (int ($conductor.replicas | default 1)) 1 }}
+  {{- if (gt (int .Values.conductor.replicas)  1) }}
     type: RollingUpdate
     rollingUpdate:
       maxUnavailable: 1
