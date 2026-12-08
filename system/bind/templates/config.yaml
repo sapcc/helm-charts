@@ -10,7 +10,7 @@ data:
      {{- end }}
      options {
       server-id "{{ .Values.name }}.{{ .Values.global.region }}";
-      directory "/var/lib/bind";
+      directory "{{ .Values.storage_mountpoint | default "/var/lib/bind" }}";
       dnssec-validation auto;
       auth-nxdomain no; # conform to RFC1035
       listen-on { any; };
@@ -32,7 +32,16 @@ data:
 
       request-ixfr no;
       allow-update { none; };
-      allow-notify { {{ .Values.allow_notify }} };
+
+      {{- $items := list }}
+      {{- if kindIs "slice" .Values.allow_notify }}
+        {{- $items = .Values.allow_notify }}
+      {{- else if .Values.allow_notify }}
+        {{- $items = list .Values.allow_notify }}
+      {{- end }}
+      {{- with $items }}
+      allow-notify { {{ join "; " . }}; };
+      {{- end }}
       allow-recursion { none; };
       recursion no;
       transfers-in {{ .Values.transfers_in | default 100 }};
@@ -53,8 +62,9 @@ data:
      include "/etc/bind/named.conf.controls";
      include "/etc/bind/tsig.conf";
      statistics-channels {
-       inet 127.0.0.1 port 8053 allow { 127.0.0.1; };
-     };
+        inet 127.0.0.1 port {{ .Values.stats_port }}
+        allow { 127.0.0.1; };
+      };
      {{- if .Values.pool_catalog }}
      zone "catalog.pool.{{ .Values.pool_catalog }}" {
        type secondary;
@@ -105,3 +115,31 @@ data:
      Server={{ .Values.zabbix.server }}
      ServerActive=
 {{ end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-init-sh
+data:
+  init.sh: |
+    {{- if has .Values.name (list "bind-nsd" "bind-nsgd" "bind-nsm") }}
+    storage_mountpoint={{ .Values.storage_mountpoint | default "/var/lib/bind" | quote }}
+    export storage_mountpoint
+
+    mkdir -p "$storage_mountpoint"
+
+    {{- if eq .Values.name "bind-nsm" }}
+    mkdir -p "$storage_mountpoint/6c"
+    touch "$storage_mountpoint/6c/6connect_named.conf"
+    {{- end }}
+
+    chown -R named: "$storage_mountpoint"
+
+    # invoke pre-start scripts if found
+    if [ -e /opt/bind/scripts/copy-etc-bind-to-pvc.sh ]; then
+      echo "Invoking pre-start scripts..."
+      /opt/bind/scripts/copy-etc-bind-to-pvc.sh
+    fi
+    {{- end }}
+
+    exec named -c /etc/bind/named.conf -g -u named
