@@ -85,6 +85,7 @@ spec:
             - name: PYTHONWARNINGS
               value: {{ .Values.python_warnings | quote }}
             {{- end }}
+            {{- include "utils.trust_bundle.env" . | indent 12 }}
           livenessProbe:
             exec:
               command: ["openstack-agent-liveness", "--component", "nova", "--config-file", "/etc/nova/nova.conf", "--config-file", "/etc/nova/nova.conf.d/keystoneauth-secrets.conf", "--token_cache_file", "/tmp/liveness-token.cache"]
