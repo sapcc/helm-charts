@@ -11,6 +11,13 @@ spec:
   region: {{ required ".Values.global.region missing" $.Values.global.region }}
   filerexpr: {{ required "watcher filerexpr is missing" .filerexpr }}
   netappcinderuser: {{ required "watcher netappcinderuser is missing" .netappcinderuser }}
+  {{- if not (all (hasKey . "vlannetboxids") (hasKey . "vlanvids") (hasKey . "vlanroleidsazspecific") (hasKey . "vlanroleidsregionwide")) }}
+  {{- fail "all of .vlannetboxids, .vlanvids, .vlanroleidsazspecific and .vlanroleidsregionwide must exist but may be empty" }}
+  {{- end }}
+  vlannetboxids: {{ .vlannetboxids | toJson }}
+  vlanvids: {{ .vlanvids | toJson }}
+  vlanroleidsazspecific: {{ .vlanroleidsazspecific | toJson }}
+  vlanroleidsregionwide: {{ .vlanroleidsregionwide | toJson }}
   volumeregextemplate: {{ required "watcher volumeregextemplate is missing" .volumeregextemplate }}
 ---
 {{- end}}
