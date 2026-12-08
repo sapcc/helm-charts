@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bmcuser-config
+  # kube-system, not metal-servers: the Gardener Resource Manager's cached-namespace
+  # list is hardcoded in gardenlet and excludes metal-servers, so a ManagedResource
+  # targeting metal-servers fails with an unknown-namespace cache error.
+  # Must match the manager's --bmcuser-config-namespace arg.
+  namespace: kube-system
+data:
+  config.yaml: |
+    apiVersion: bmcuser.metal.ironcore.dev/v1alpha1
+    defaultPasswordLength: 20
+    defaultSpecialChars: "!#$%*.-@_"
+    vendors:
+      "Dell Inc.":
+        maxPasswordLength: 20
+        specialChars: "!#$%&()*.?-@[]^_{}|~+="
+      "HPE":
+        maxPasswordLength: 20
+        specialChars: "!#$%&()*.?-@[]^_{}|~+="
+      "Lenovo":
+        maxPasswordLength: 20
+        specialChars: "!#$%&()*.?-@[]^_{}|~+="

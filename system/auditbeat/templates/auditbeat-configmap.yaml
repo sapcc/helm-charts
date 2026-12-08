@@ -76,6 +76,11 @@ data:
     output.logstash:
       enabled: true
       hosts: ['${LOGSTASH_HOST:logstash}:${LOGSTASH_PORT:5044}']
+{{- if .Values.logstash.tls.enabled }}
+      ssl.enabled: true
+      ssl.certificate_authorities: ['/etc/auditbeat/logstash-tls/ca.crt']
+      ssl.verification_mode: full
+{{- end }}
 {{- end }}
 
     http:
@@ -112,6 +117,10 @@ data:
       hash_types: [sha1]
       recursive: true
     - module: auditd
+{{- if include "auditbeat.multicast" . }}
+      # The node's own auditd manages the audit rules: listen only, load no rules.
+      socket_type: multicast
+{{- else }}
       audit_rules: |
         ## First rule - delete all
         #-D
@@ -246,3 +255,4 @@ data:
 
         ## Make the configuration immutable - reboot is required to change audit rules
         #-e 2
+{{- end }}

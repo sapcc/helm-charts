@@ -2,7 +2,6 @@
 log_config_append = /etc/ironic/logging.ini
 {{- include "ini_sections.logging_format" . }}
 
-network_provider = neutron_plugin
 enabled_network_interfaces = noop,flat,neutron
 default_network_interface = neutron
 {{- if .Values.notification_level }}
@@ -51,21 +50,15 @@ api_workers = {{ .Values.api.api_workers }}
 [database]
 {{- include "ini_sections.database_options_mysql" . }}
 
-[keystone]
-auth_section = keystone_authtoken
-region = {{ .Values.global.region }}
-
 [keystone_authtoken]
 auth_type = v3password
-auth_interface = internal
-auth_version = v3
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
+interface = public
+auth_url = https://{{include "keystone_api_endpoint_host_public" .}}/v3
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
 region_name = {{ .Values.global.region }}
-insecure = True
 service_token_roles_required = True
 memcached_servers = {{ .Chart.Name }}-memcached.{{ include "svc_fqdn" . }}:{{ .Values.memcached.memcached.port | default 11211 }}
 token_cache_time = 600
@@ -80,18 +73,13 @@ region_name = {{ .Values.global.region }}
 auth_type = v3password
 auth_version = v3
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
-insecure = True
 
 [glance]
 auth_section = service_catalog
 swift_temp_url_duration = 3600
-# No terminal slash, it will break the url signing scheme
-swift_endpoint_url = {{ .Values.global.swift_endpoint_protocol | default "https" }}://{{ include "swift_endpoint_host" . }}:{{ .Values.global.swift_api_port_public | default 443 }}
-swift_api_version = v1
 
 [swift]
 auth_section = service_catalog
@@ -106,13 +94,6 @@ cleaning_network = {{required "A valid .Values.network_cleaning_uuid required!" 
 provisioning_network = {{required "A valid .Values.network_management_uuid required!" .Values.network_management_uuid }}
 timeout = {{ .Values.neutron_url_timeout }}
 port_setup_delay = {{ .Values.neutron_port_setup_delay }}
-
-# only works with nova api version >= 2.76
-# enable once nova is upgraded to xena
-#[nova]
-#auth_section = service_catalog
-#service_type = compute
-#service_name = nova
 
 [oslo_middleware]
 enable_proxy_headers_parsing = True

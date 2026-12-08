@@ -32,17 +32,25 @@ spec:
         - name: ceph
           description: CEPH Object Store Service
           password: '{{ $.Values.global.ceph_service_password }}'
+        - name: ceph2
+          description: CEPH Object Store Service - password rotation user
+          password: '{{ $.Values.global.ceph2_service_password }}'
     - name: Default
       projects:
       - name: admin
         role_assignments:
         - user: ceph@Default
           role: service # for s3tokens auth access
+        - user: ceph2@Default
+          role: service # for s3tokens auth access
     - name: Default
       users:
         - name: ceph-barbican
           description: CEPH Object Store Service
           password: '{{ $.Values.global.ceph_barbican_service_password }}'
+        - name: ceph-barbican2
+          description: CEPH Object Store Service - password rotation user
+          password: '{{ $.Values.global.ceph_barbican2_service_password }}'
     - name: Default
       users:
         - name: db_backup
@@ -53,6 +61,8 @@ spec:
       - name: admin
         role_assignments:
         - user: ceph-barbican@Default
+          role: reader # ceph-barbican needs as minimal as possible access role, the access to keys is managed by barbican ACL
+        - user: ceph-barbican2@Default
           role: reader # ceph-barbican needs as minimal as possible access role, the access to keys is managed by barbican ACL
 
     - name: ccadmin
@@ -76,3 +86,4 @@ spec:
         role_assignments:
         - group: MONSOON3_DOMAIN_ADMINS
           role: objectstore_admin
+

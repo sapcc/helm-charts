@@ -1,0 +1,131 @@
+owner-info:
+  support-group: containers
+  helm-chart-url: https://github.com/sapcc/helm-charts/tree/master/system/metal-telemetry-operator-remote
+
+mto-core:
+  fullnameOverride: metal-telemetry-operator
+  crd:
+    enabled: false
+  rbac:
+    namespaced: true
+    helpers:
+      enabled: false
+  serviceAccount:
+    enabled: true
+  metrics:
+    enabled: false
+  prometheus:
+    enabled: false
+  certManager:
+    enabled: false
+  manager:
+    enabled: true
+    image:
+      repository: keppel.global.cloud.sap/ccloud-ghcr-io-mirror/sap-cloud-infrastructure/metal-telemetry-operator
+    leaderElect: false
+    # list format required — upstream mto chart uses kubebuilder-generated template ([]v1.EnvVar)
+    env:
+      - name: KUBERNETES_SERVICE_HOST
+        value: "apiserver-url"
+      - name: KUBERNETES_CLUSTER_DOMAIN
+        value: "cluster.local"
+    extraVolumeMounts:
+      - name: remote-kubeconfig
+        mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+        readOnly: true
+    extraVolumes:
+      - name: remote-kubeconfig
+        secret:
+          secretName: metal-telemetry-operator-remote-kubeconfig
+          items:
+            - key: token
+              path: token
+            - key: bundle.crt
+              path: ca.crt
+    pod:
+      labels:
+        networking.gardener.cloud/to-dns: allowed
+        networking.gardener.cloud/to-private-networks: allowed
+        networking.gardener.cloud/to-public-networks: allowed
+        networking.gardener.cloud/to-runtime-apiserver: allowed
+        networking.resources.gardener.cloud/to-all-istio-ingresses-istio-ingressgateway-tcp-9443: allowed
+        networking.resources.gardener.cloud/to-kube-apiserver-tcp-443: allowed
+  prometheusRules:
+    enabled: true
+    labels:
+      prometheus: obs-metrics-platform
+  sidecarDiscovery:
+    enabled: true
+  kubeStateMetrics:
+    enabled: false
+  push:
+    eventsAddr: ":9093"
+    bmcConfigName: "metal-telemetry-operator-bmc-config"
+    bmcConfigNamespace: "kube-system"
+    ingress:
+      tls: true
+      annotations:
+        kubernetes.io/tls-acme: "true"
+        disco: "true"
+  extraObjects:
+    remoteKubeconfig:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: metal-telemetry-operator-remote-kubeconfig
+        labels:
+          resources.gardener.cloud/purpose: token-requestor
+          resources.gardener.cloud/class: shoot
+        annotations:
+          serviceaccount.resources.gardener.cloud/name: metal-telemetry-operator-controller-manager
+          serviceaccount.resources.gardener.cloud/namespace: kube-system
+          serviceaccount.resources.gardener.cloud/inject-ca-bundle: "true"
+      stringData:
+        token: ""
+        bundle.crt: ""
+    # Allow obs-metrics-platform Prometheus to scrape the metrics endpoint.
+    metricsNetworkPolicy:
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: ingress-to-metal-telemetry-operator-metrics-from-obs-metrics-platform
+      spec:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: mto-core
+            control-plane: controller-manager
+        ingress:
+          - from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: obs-metrics
+                podSelector:
+                  matchLabels:
+                    prometheus: obs-metrics-platform
+            ports:
+              - port: 8443
+                protocol: TCP
+        policyTypes:
+          - Ingress
+
+    # Allow Traefik (ingress controller) to reach the push receiver port.
+    pushReceiverNetworkPolicy:
+      apiVersion: networking.k8s.io/v1
+      kind: NetworkPolicy
+      metadata:
+        name: ingress-to-metal-telemetry-operator-push-receiver-from-traefik
+      spec:
+        podSelector:
+          matchLabels:
+            app.kubernetes.io/name: mto-core
+            control-plane: controller-manager
+        ingress:
+          - from:
+              - namespaceSelector:
+                  matchLabels:
+                    kubernetes.io/metadata.name: kube-system
+            ports:
+              - port: 9093
+                protocol: TCP
+        policyTypes:
+          - Ingress

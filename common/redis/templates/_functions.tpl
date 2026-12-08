@@ -28,13 +28,13 @@
 {{/* -----BEGIN TAGS_JSON PAYLOAD----- */}}
 {
   "alpine-kubectl": {
-    "latest": "latest-20261108150309"
+    "latest": "latest-20261204072614"
   },
   "alpine-valkey": {
-    "9.1": "9.1-20261119135822"
+    "9.1": "9.1-20261202013911"
   },
   "redis-exporter": {
-    "latest": "1.97.0-20261116113105"
+    "latest": "1.97.0-20261208193314"
   }
 }
 {{/* -----END TAGS_JSON PAYLOAD----- */}}

@@ -39,11 +39,14 @@ spec:
       auditConfig:
         auditPolicy:
           configMapRef:
-            name: {{ required "auditing.auditPolicyConfigMapName is required" $.Values.auditing.auditPolicyConfigMapName }}
+            name: {{ $.Values.auditing.auditPolicyConfigMapName | required "auditing.auditPolicyConfigMapName is required" }}
       {{- end }}
       encryptionConfig:
         resources:
         - configmaps
+        {{- range default list $.Values.extraEncryptionResources }}
+        - {{ . }}
+        {{- end }}
         provider:
           type: aescbc
   {{- if $controlPlaneZones }}
@@ -55,6 +58,7 @@ spec:
   {{- end }}
   seedName: {{ include "cc-shoots-workerless.seedName" (dict "clusterName" $clusterName "cluster" $cluster "regionName" $regionName "seedType" $.Values.cluster.seedType) }}
   {{- if $.Values.auditing.enabled }}
+  {{- $auditingUrl := default $.Values.auditing.url (dig "auditing" "url" "" $cluster) }}
   extensions:
   - type: auditing
     providerConfig:
@@ -62,14 +66,14 @@ spec:
       kind: AuditConfiguration
       backends:
       - http:
-          url: {{ required "auditing.url is required" $.Values.auditing.url }}
+          url: {{ $auditingUrl | required "auditing.url is required" }}
           tls:
-            secretReferenceName: {{ required "auditing.mtlsSecretName is required" $.Values.auditing.mtlsSecretName }}
+            secretReferenceName: {{ $.Values.auditing.mtlsSecretName | required "auditing.mtlsSecretName is required" }}
   resources:
-  - name: {{ required "auditing.mtlsSecretName is required" $.Values.auditing.mtlsSecretName }}
+  - name: {{ $.Values.auditing.mtlsSecretName | required "auditing.mtlsSecretName is required" }}
     resourceRef:
       apiVersion: v1
       kind: Secret
-      name: {{ required "auditing.mtlsSecretName is required" $.Values.auditing.mtlsSecretName }}
+      name: {{ $.Values.auditing.mtlsSecretName | required "auditing.mtlsSecretName is required" }}
   {{- end }}
 {{- end }}

@@ -9,7 +9,7 @@ tests:
   - it: should render BIOSVersionSet resources by default
     asserts:
       - hasDocuments:
-          count: 26
+          count: 28
       - isKind:
           of: BIOSVersionSet
 
@@ -336,5 +336,28 @@ tests:
       parameters.dell.poweredge-r660.bios.versions.defaultVersion.enabled: false
     asserts:
       - hasDocuments:
-          count: 25
+          count: 27
 
+
+  #############################################################################
+  # SERVER FILTERS ACROSS CLUSTER TYPES - BIOSVersionSet renders once per model (no cluster-type
+  # selector), so server carve-outs declared under different cluster types are merged.
+  #############################################################################
+
+  - it: should merge exclude servers declared under different cluster types
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [nodeA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+        sci-k8s-management:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [nodeB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+    asserts:
+      - equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [nodeA, nodeB]}
+        documentSelector:
+          path: metadata.name
+          value: dell-poweredge-r660

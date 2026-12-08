@@ -51,6 +51,9 @@ url = {{ required "missing global.api.cc_password.url" .Values.global.api.cc_pas
 {{- end }}
 {{- end }}
 
+[cc_repair_assignments]
+user_tolerance_days = {{ .Values.cron.userToleranceDays }}
+
 [cc_x509]
 trusted_issuer = CN=SAP SSO CA G2,O=SAP SE,L=Walldorf,C=DE
 user_domain_id_header: HTTP_X_USER_DOMAIN_ID
@@ -76,7 +79,7 @@ backend = dogpile.cache.bmemcached
 backend = dogpile.cache.memcached
 {{- end }}
 {{- if .Values.global.is_global_region }}
-memcache_servers = "{{ include "helm-toolkit.utils.joinListWithComma" .Values.memcached.server_ips_ports }}"
+memcache_servers = "{{ join "," .Values.memcached.server_ips_ports }}"
 {{- else if .Values.memcached.host }}
 memcache_servers = {{ .Values.memcached.host }}:{{.Values.memcached.port | default 11211}}
 {{ else }}
@@ -138,8 +141,8 @@ project_name_url_safe = new
 domain_name_url_safe = new
 
 [security_compliance]
-lockout_failure_attempts = 5
-lockout_duration = 300
+# Leave lockout_failure_attempts unset to disable account lockout.
+# Consumers may still use old service-user passwords during rotation.
 unique_last_password_count = 5
 {{- if hasKey .Values "disable_user_account_days_inactive" }}
 disable_user_account_days_inactive = {{ .Values.disable_user_account_days_inactive }}
@@ -184,6 +187,8 @@ refill_seconds = {{ .Values.lifesaver.refill_seconds | default 1 }}
 refill_amount = {{ .Values.lifesaver.refill_amount | default 5 }}
 # cost of each status
 status_cost = {{ .Values.lifesaver.status_cost | default "default:1,401:10,403:5,404:0,429:0" }}
+# Credit deducted when token or S3/EC2 credential validation fails.
+token_cost = {{ .Values.lifesaver.token_cost | default "default:1,401:10,403:5,404:10,429:0" }}
 
 {{- if .Values.cors.enabled }}
 [cors]

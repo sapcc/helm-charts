@@ -72,8 +72,6 @@ spec:
             {{- $settings := index $.Values.users $user | default (dict) }}
             {{- hasKey $settings "secretName" | ternary "" (printf "%s " $user) }}
           {{- end }}"
-        - name: ANNOTATE_FOR_RELOADER
-          value: {{ .Values.reloader.annotateGeneratedSecrets | quote }}
         command: [ ash, -c, {{ .Files.Get "bin/init-generate-secrets.sh" | quote }} ]
 
       containers:
@@ -99,6 +97,8 @@ spec:
           value: {{ .Values.postgresVersion | quote }}
         - name: PGUSER
           value: postgres
+        - name: SHARED_PRELOAD_LIBRARIES
+          value: {{ include "postgresql-ng.shared-preload-libraries" . | quote }}
         - name: PGAUTHMETHOD
           value: "scram-sha-256"
         - name: POD_IP

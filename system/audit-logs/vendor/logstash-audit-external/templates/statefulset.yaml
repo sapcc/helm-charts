@@ -4,6 +4,11 @@ metadata:
   name: logstash-audit-external
   labels:
     component: logstash-audit-external
+{{- if and .Values.beats.enabled .Values.beats.tls.enabled }}
+  annotations:
+    # logstash reads the beats certificate only at start; restart it when cert-manager renews it.
+    secret.reloader.stakater.com/reload: logstash-audit-external-beats-tls
+{{- end }}
 spec:
   serviceName: logstash-audit-external
   selector:
@@ -20,6 +25,10 @@ spec:
         kubectl.kubernetes.io/default-container: "logstash"
         checksum/configmap.yaml: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         kubectl.kubernetes.io/default-container: "logstash"
+      {{- if and .Values.beats.enabled .Values.beats.tls.enabled }}
+        # The clients of the TLS beats input are outside the mesh, and TLS runs end to end.
+        config.linkerd.io/skip-inbound-ports: "{{ .Values.beats.tls.port }}"
+      {{- end }}
     spec:
     {{- if eq .Values.global.clusterType "scaleout" }}
       nodeSelector:
@@ -47,6 +56,11 @@ spec:
           secret:
             secretName: tls-logstash-audit-external
       {{- end }}
+      {{- if and .Values.beats.enabled .Values.beats.tls.enabled }}
+        - name: beats-tls
+          secret:
+            secretName: logstash-audit-external-beats-tls
+      {{- end }}
       containers:
         - name: logstash
           image: "{{ .Values.global.registry }}/elk-logstash:{{ .Values.image_version }}"
@@ -72,8 +86,14 @@ spec:
             - name: https
               containerPort: {{ .Values.input_http_port }}
               protocol: TCP
+          {{- if and .Values.beats.enabled .Values.beats.tls.enabled }}
+            - name: beats-tls
+              containerPort: {{ .Values.beats.tls.port }}
+              protocol: TCP
+          {{- end }}
           command: ["/bin/bash","/audit-etc/start.sh"]
           env:
+          {{- if .Values.http.enabled }}
             - name: AUDIT_HTTP_USER
               valueFrom:
                 secretKeyRef:
@@ -84,6 +104,9 @@ spec:
                 secretKeyRef:
                   name: logstash-audit-external
                   key: audit_http_pwd
+          {{- end }}
+            - name: LS_JAVA_OPTS
+              value: "-Xms{{ .Values.jvm_heap_size }} -Xmx{{ .Values.jvm_heap_size }}"
             - name: NAMESPACE
               valueFrom:
                 fieldRef:
@@ -94,6 +117,11 @@ spec:
       {{- if or .Values.http.enabled .Values.mtls.enabled }}
             - mountPath: /tls-secret
               name: tls-secret
+      {{- end }}
+      {{- if and .Values.beats.enabled .Values.beats.tls.enabled }}
+            - mountPath: /beats-tls
+              name: beats-tls
+              readOnly: true
       {{- end }}
           resources:
 {{ toYaml .Values.resources | indent 12 }}

@@ -14,13 +14,13 @@ metadata:
     type: conductor
     component: ironic
   annotations:
-    secret.reloader.stakater.com/reload: "{{ .Release.Name }}-secrets"
+    secret.reloader.stakater.com/reload: {{ include "ironic.reloader.secrets" (dict "ctx" .) | quote }}
     deployment.reloader.stakater.com/pause-period: "60s"
 spec:
-  replicas: {{ $conductor.replicas | default 1 }}
+  replicas: {{ .Values.conductor.replicas }}
   revisionHistoryLimit: {{ .Values.pod.lifecycle.upgrades.deployments.revisionHistory }}
   strategy:
-  {{- if gt (int ($conductor.replicas | default 1)) 1 }}
+  {{- if (gt (int .Values.conductor.replicas)  1) }}
     type: RollingUpdate
     rollingUpdate:
       maxUnavailable: 1
@@ -77,6 +77,9 @@ spec:
       {{- tuple . (dict "service" "ironic-api,ironic-rabbitmq") | include "utils.snippets.kubernetes_entrypoint_init_container" | indent 6 }}
       {{- if .Values.proxysql.native_sidecar }}
       {{- include "utils.proxysql.container" . | indent 6 }}
+      {{- end }}
+      {{- if .Values.api.priorityClassName }}
+      priorityClassName: {{ .Values.api.priorityClassName }}
       {{- end }}
       containers:
       - name: ironic-conductor
