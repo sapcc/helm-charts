@@ -25,7 +25,7 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
     {{- $hash := "" }}
     {{- if not $skipHash }}
       {{- $job := printf "glance.%s_job" ($name | replace "-" "_") }}
-      {{- $content := list (tuple . true | include $job) }}
+      {{- $content := list (tuple . true | include $job) (include (print .Template.BasePath "/etc-configmap.yaml") .) (include (print .Template.BasePath "/secrets.yaml") .) (include "proxysql_secret" .) }}
       {{- $hash = $content | join "\n" | sha256sum }}
     {{- end }}
 {{- .Release.Name }}-{{ $name }}-{{ substr 0 4 $hash }}-{{ .Values.imageVersion | required "Please set glance.imageVersion or similar"}}
