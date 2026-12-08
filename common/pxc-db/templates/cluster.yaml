@@ -193,14 +193,13 @@ spec:
     gracePeriod: 600
 {{- if .Values.custom_users }}
   users:
-  {{- range $username, $values := .Values.users }}
-    {{- $username := default $username $values.name }}
+  {{- range $key, $values := .Values.users }}
     {{- if $values.password }}
     - name: {{ $values.name }}
       hosts: []
       passwordSecretRef:
         name: pxc-db-{{$.Values.name}}-custom-users-secret
-        key: {{ $username }}
+        key: {{ $key }}
     {{- end }}
   {{- end }}
 {{- end }}
