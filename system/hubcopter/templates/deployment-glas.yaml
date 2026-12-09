@@ -63,7 +63,10 @@ spec:
             - name:  GLAS_DEBUG
               value: 'true'
             - name: GLAS_GITHUB_APP_ID
-              value: {{ required ".Values.hubcopter.github_app.id is missing" .Values.hubcopter.github_app.id | quote }}
+              valueFrom:
+                secretKeyRef:
+                  name: glas-secret
+                  key: github_app_id
             - name: GLAS_GITHUB_APP_PRIVATE_KEY_FILE
               value: /etc/glas/github-app/private-key.pem
             - name:  GLAS_STATE_DIR
