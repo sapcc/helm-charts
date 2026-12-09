@@ -119,7 +119,7 @@ kind: ConfigMap
 metadata:
   name: {{ .Release.Name }}-init-sh
 data:
-  init.sh: |    
+  init.sh: |
     storage_mountpoint={{ .Values.storage_mountpoint | default "/var/lib/bind" | quote }}
     export storage_mountpoint
 
@@ -130,12 +130,12 @@ data:
     mkdir -p "$storage_mountpoint/6c"
     touch "$storage_mountpoint/6c/6connect_named.conf"
     {{- end }}
-    
+
 
     # invoke pre-start scripts if found
     if [ -e /opt/bind/scripts/copy-etc-bind-to-pvc.sh ]; then
       echo "Invoking pre-start scripts..."
       /opt/bind/scripts/copy-etc-bind-to-pvc.sh
-    fi    
+    fi
 
     exec named -c /etc/bind/named.conf -g -u named
