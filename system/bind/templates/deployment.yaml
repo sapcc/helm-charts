@@ -173,9 +173,12 @@ spec:
             mountPath: "/etc/zabbix/zabbix_agentd.d/"
           - name: persistent-storage
             mountPath: {{ .Values.storage_mountpoint | default "/var/lib/bind" }}
-          - name: bind-keys
+          {{- if .Values.override_conf }}
+          - name: bind-etc
             mountPath: "/etc/bind/rndc.key"
             subPath: rndc.key
+            readOnly: true
+          {{- end }}
 {{ end }}
 {{ if .Values.sshd.enabled }}
       - name: sshd
@@ -200,9 +203,12 @@ spec:
             mountPath: {{ .Values.storage_mountpoint | default "/var/lib/bind" }}
           - name: sshd-persistent-storage
             mountPath: "/etc/ssh/keys"
-          - name: bind-keys
+          {{- if .Values.override_conf }}
+          - name: bind-etc
             mountPath: "/etc/bind/rndc.key"
             subPath: rndc.key
+            readOnly: true
+          {{- end }}
 {{ end }}
       volumes:
       {{- if .Values.override_conf }}
@@ -235,9 +241,6 @@ spec:
             defaultMode: 0755
       {{- end }}
       {{- if .Values.override_conf }}
-        - name: bind-keys
-          secret:
-            secretName: {{ .Release.Name }}-keys
         - name: bind-init-sh
           configMap:
             name: {{ .Release.Name }}-init-sh
