@@ -20,7 +20,7 @@ groups:
   - alert: CC3TestCloudHSMSCreationFailed
     expr: |
         cc3test_status{service="portunus", name=~"TestPortunusCloudHSM_create_cloudhsm.+", phase="call"} == 0
-    for: 6h
+    for: 1h
     labels:
       severity: info
       support_group: trust

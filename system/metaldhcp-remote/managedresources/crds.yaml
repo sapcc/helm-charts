@@ -40,6 +40,10 @@ spec:
         - jsonPath: .spec.leaseExpiresAt
           name: Expires
           type: string
+        - jsonPath: .spec.renewedAt
+          name: Renewed
+          priority: 1
+          type: string
         - jsonPath: .metadata.annotations['dhcp\.metal\.ironcore\.dev/vendor']
           name: Vendor
           priority: 1
@@ -96,6 +100,13 @@ spec:
                   description: LeaseTime is the lease duration offered for this address. Updated on re-lease.
                   type: string
                 macAddress:
+                  type: string
+                renewedAt:
+                  description: |-
+                    RenewedAt is the time of the most recent DHCP REQUEST that wrote this lease. Updated
+                    on every re-lease, including static leases (which carry no leaseExpiresAt), so an
+                    active lease can be told apart from a dormant one.
+                  format: date-time
                   type: string
                 subnet:
                   description: Subnet is the pool subnet CIDR for the assigned address (e.g. "10.219.0.96/27").

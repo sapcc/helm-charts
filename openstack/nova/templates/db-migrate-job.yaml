@@ -1,10 +1,18 @@
+{{- define "nova.db_migrate_job" }}
+{{- $envAll := . }}
+{{- $skipHash := false }}
+{{- if kindIs "slice" . }}
+  {{- $envAll = index . 0 }}
+  {{- $skipHash = index . 1 }}
+{{- end }}
+{{- with $envAll }}
 apiVersion: batch/v1
 kind: Job
 metadata:
   # since this name changes with every image change, removal and creation of
   # this Job happens on nearly every deployment. Check the helm-chart changes
   # to see if this needs more review.
-  name: {{ tuple . "db-migrate" | include "job_name" }}
+  name: {{ tuple . "db-migrate" $skipHash | include "nova.job_name" }}
   labels:
     system: openstack
     type: configuration
@@ -33,6 +41,7 @@ spec:
         env:
         - name: PYTHONWARNINGS
           value: {{ .Values.python_warnings | quote }}
+        {{- include "utils.trust_bundle.env" . | indent 8 }}
         volumeMounts:
         - mountPath: /etc/nova
           name: nova-etc
@@ -60,7 +69,7 @@ spec:
               - key: api-db.conf
                 path: nova.conf.d/api-db.conf
               {{- range $cellId := include "nova.helpers.cell_ids_all" . | fromJsonArray }}
-              {{- $cellName := include "nova.helpers.cell_name" (tuple $ $cellId) }}
+              {{- $cellName := include "nova.helpers.cell_name" (tuple $envAll $cellId) }}
               - key: {{ $cellName }}.conf
                 path: nova-{{ $cellName }}.conf
               {{- end }}
@@ -70,3 +79,7 @@ spec:
           defaultMode: 0755
       {{- include "utils.proxysql.volumes" . | indent 6 }}
       {{- include "utils.trust_bundle.volumes" . | indent 6 }}
+{{- end }}
+{{- end }}
+
+{{- include "nova.db_migrate_job" . }}

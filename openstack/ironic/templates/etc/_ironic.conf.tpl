@@ -2,7 +2,6 @@
 log_config_append = /etc/ironic/logging.ini
 {{- include "ini_sections.logging_format" . }}
 
-network_provider = neutron_plugin
 enabled_network_interfaces = noop,flat,neutron
 default_network_interface = neutron
 {{- if .Values.notification_level }}
@@ -51,15 +50,11 @@ api_workers = {{ .Values.api.api_workers }}
 [database]
 {{- include "ini_sections.database_options_mysql" . }}
 
-[keystone]
-auth_section = keystone_authtoken
-region = {{ .Values.global.region }}
-
 [keystone_authtoken]
 auth_type = v3password
-auth_interface = internal
-auth_version = v3
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
+interface = public
+auth_url = https://{{include "keystone_api_endpoint_host_public" .}}/v3
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
@@ -99,13 +94,6 @@ cleaning_network = {{required "A valid .Values.network_cleaning_uuid required!" 
 provisioning_network = {{required "A valid .Values.network_management_uuid required!" .Values.network_management_uuid }}
 timeout = {{ .Values.neutron_url_timeout }}
 port_setup_delay = {{ .Values.neutron_port_setup_delay }}
-
-# only works with nova api version >= 2.76
-# enable once nova is upgraded to xena
-#[nova]
-#auth_section = service_catalog
-#service_type = compute
-#service_name = nova
 
 [oslo_middleware]
 enable_proxy_headers_parsing = True

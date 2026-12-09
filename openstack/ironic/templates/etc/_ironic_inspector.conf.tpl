@@ -56,8 +56,9 @@ driver = noop
 
 [keystone_authtoken]
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
+auth_url = https://{{include "keystone_api_endpoint_host_public" .}}/v3
+interface = public
 auth_type = v3password
-auth_interface = internal
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
