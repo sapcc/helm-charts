@@ -10,6 +10,7 @@
 {{- $statsdEnabled := dig "DEFAULT" "statsd_enabled" nil $conductorConfig }}
 {{- $statsdPort := dig "DEFAULT" "statsd_port" nil $conductorConfig | required "'config_file.DEFAULT.statsd_port' is required" }}
 {{- $workers := dig "conductor" "workers" nil $conductorConfig | required "'config_file.conductor.workers' is required" }}
+{{- $gracefulShutdownTimeout := dig "DEFAULT" "graceful_shutdown_timeout" .Values.defaults.default.graceful_shutdown_timeout $conductorConfig }}
 kind: Deployment
 apiVersion: apps/v1
 
@@ -60,7 +61,7 @@ spec:
       {{- tuple . "nova" "conductor" | include "kubernetes_pod_anti_affinity" | nindent 6 }}
       {{- include "utils.proxysql.pod_settings" . | nindent 6 }}
       {{- tuple . (dict "name" "nova-conductor") | include "utils.topology.constraints" | indent 6 }}
-      terminationGracePeriodSeconds: {{ .Values.defaults.default.graceful_shutdown_timeout | add 5 }}
+      terminationGracePeriodSeconds: {{ add $gracefulShutdownTimeout 5 }}
       hostname: nova-conductor
       initContainers:
       {{- tuple . $dependencies | include "utils.snippets.kubernetes_entrypoint_init_container" | indent 6 }}
