@@ -841,6 +841,29 @@ spec:
         mayWriteHostPathVolumes: [ /var/lib/rancher/k3s/server/db/ ]
 
       ##########################################################################
+      # Rules for os-user-rotate
+
+      {{- if eq .Values.cluster_type "baremetal" }}
+      - matchNamespace: os-user-rotate
+        matchRepository: ccloud-dockerhub-mirror/library/alpine
+        justification: |
+          The os-user-rotate DaemonSet rotates local OS user passwords on all
+          nodes. The init container chroots into the host filesystem to run
+          chpasswd, requiring privileged access, hostPID and a writable mount
+          of the host root filesystem.
+        mayBePrivileged: true
+        mayUseHostPID: true
+        mayWriteHostPathVolumes: [ / ]
+
+      - matchNamespace: os-user-rotate
+        matchRepository: ccloud-dockerhub-mirror/sapcc/pause-amd64
+        justification: |
+          The pause container keeps the DaemonSet pod alive after the init
+          container completes. It inherits the pod-level hostPID setting.
+        mayUseHostPID: true
+      {{- end }}
+
+      ##########################################################################
       # Rules for linkerd
 
       - matchNamespace: linkerd
