@@ -114,39 +114,12 @@ spec:
             mountPath: /opt/bind/scripts
           {{- end }}
           {{- if .Values.override_conf }}
-          - name: bind-keys
-            mountPath: "/etc/bind/named.conf.controls"
-            subPath: named.conf.controls
-          - name: bind-keys
-            mountPath: "/etc/bind/named.conf.allow-transfer"
-            subPath: named.conf.allow-transfer
-          - name: bind-keys
-            mountPath: "/etc/bind/rndc.keys"
-            subPath: rndc.keys
-          - name: bind-keys
-            mountPath: "/etc/bind/rndc.key"
-            subPath: rndc.key
-          - name: bind-keys
-            mountPath: "/etc/bind/tsig.conf"
-            subPath: tsig.conf
-          - name: bind-keys
-            mountPath: "/etc/bind/tsig.keys"
-            subPath: tsig.keys
-          - name: bind-conf
-            mountPath: "/etc/bind/named.conf"
-            subPath: named.conf
+          - name: bind-etc
+            mountPath: /etc/bind
+            readOnly: true
           - name: bind-init-sh
             mountPath: "/root/init.sh"
             subPath: init.sh
-          {{- if .Values.private_dns.enabled }}
-          - name: bind-keys
-            mountPath: "/etc/bind/named.conf.tls"
-            subPath: named.conf.tls
-            readOnly: true
-          - name: bind-tls
-            mountPath: "/etc/bind/certs"
-            readOnly: true
-          {{- end }}
           {{- end }}
         livenessProbe:
           exec:
@@ -232,44 +205,56 @@ spec:
             subPath: rndc.key
 {{ end }}
       volumes:
-      - name: persistent-storage
-        persistentVolumeClaim:
-          claimName: {{ .Release.Name }}
+      {{- if .Values.override_conf }}
+        - name: bind-etc
+          projected:
+            sources:
+              - secret:
+                  name: {{ .Release.Name }}-keys
+              - configMap:
+                  name: {{ .Release.Name }}
+              {{- if .Values.private_dns.enabled }}
+              - secret:
+                  name: {{ .Release.Name }}-tls
+                  items:
+                    - key: tls.crt
+                      path: certs/tls.crt
+                    - key: tls.key
+                      path: certs/tls.key
+                    - key: ca.crt
+                      path: certs/ca.crt
+              {{- end }}
+      {{- end }}
+        - name: persistent-storage
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}
       {{- if .Values.bind_scripts }}
-      - name: bind-scripts
-        configMap:
-          name: {{ .Release.Name }}-bind-scripts
-          defaultMode: 0755
+        - name: bind-scripts
+          configMap:
+            name: {{ .Release.Name }}-bind-scripts
+            defaultMode: 0755
       {{- end }}
       {{- if .Values.override_conf }}
-      - name: bind-keys
-        secret:
-          secretName: {{ .Release.Name }}-keys
-      - name: bind-conf
-        configMap:
-          name: {{ .Release.Name }}
-      - name: bind-init-sh
-        configMap:
-          name: {{ .Release.Name }}-init-sh
-      {{- if .Values.private_dns.enabled }}
-      - name: bind-tls
-        secret:
-          secretName: {{ .Release.Name }}-tls
-      {{- end }}
+        - name: bind-keys
+          secret:
+            secretName: {{ .Release.Name }}-keys
+        - name: bind-init-sh
+          configMap:
+            name: {{ .Release.Name }}-init-sh
       {{- end }}
       {{- if .Values.zabbix.enabled }}
-      - name: zabbix-tls
-        secret:
-          secretName: {{ .Release.Name }}-zabbix-tls
-      - name: zabbix-conf
-        configMap:
-          name: {{ .Release.Name }}-zabbix-conf
-          items:
-          - key: zabbix-bind.conf
-            path: zabbix-bind.conf
+        - name: zabbix-tls
+          secret:
+            secretName: {{ .Release.Name }}-zabbix-tls
+        - name: zabbix-conf
+          configMap:
+            name: {{ .Release.Name }}-zabbix-conf
+            items:
+            - key: zabbix-bind.conf
+              path: zabbix-bind.conf
       {{- end }}
       {{- if .Values.sshd.enabled }}
-      - name: sshd-persistent-storage
-        persistentVolumeClaim:
-          claimName: {{ .Release.Name }}-sshd
+        - name: sshd-persistent-storage
+          persistentVolumeClaim:
+            claimName: {{ .Release.Name }}-sshd
       {{- end }}
