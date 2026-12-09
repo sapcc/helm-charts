@@ -33,14 +33,13 @@ data:
       request-ixfr no;
       allow-update { none; };
 
-      {{- $items := list }}
-      {{- if kindIs "slice" .Values.allow_notify }}
-        {{- $items = .Values.allow_notify }}
-      {{- else if .Values.allow_notify }}
-        {{- $items = list .Values.allow_notify }}
-      {{- end }}
-      {{- with $items }}
+      {{- with .Values.allow_notify }}
+      {{- if kindIs "slice" . }}
       allow-notify { {{ join "; " . }}; };
+      {{- else }}
+      {{- $value := trim (toString .) }}
+      allow-notify { {{ $value }}{{ if not (hasSuffix ";" $value) }};{{ end }} };
+      {{- end }}
       {{- end }}
       allow-recursion { none; };
       recursion no;
@@ -62,8 +61,7 @@ data:
      include "/etc/bind/named.conf.controls";
      include "/etc/bind/tsig.conf";
      statistics-channels {
-        inet 127.0.0.1 port {{ .Values.stats_port }}
-        allow { 127.0.0.1; };
+        inet 127.0.0.1 port {{ .Values.stats_port }} allow { 127.0.0.1; };
       };
      {{- if .Values.pool_catalog }}
      zone "catalog.pool.{{ .Values.pool_catalog }}" {
