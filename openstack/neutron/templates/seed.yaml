@@ -92,6 +92,18 @@ spec:
         role: cloud_network_admin
 {{- end }}
 {{- end }}
+{{- range $name, $user := .Values.kvm.users }}
+    - name: {{ required ( printf "No username for kvm service user '%s' in .kvm.users" $name )  $user.username }}
+      description: "Neutron KVM Service User {{ $name }}"
+      password: {{ required ( printf "No password for kvm service user '%s' in .kvm.users" $name )  $user.password }}
+      role_assignments:
+      - project: service
+        role: service
+      - project: service
+        role: cloud_network_admin
+      - project: l3admin
+        role: cloud_network_admin
+{{- end }}
     - name: admin
       role_assignments:
       - domain: Default
