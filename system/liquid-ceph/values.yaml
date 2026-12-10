@@ -11,13 +11,16 @@ ceph:
   - "ip addr:port"
   - "ip addr2:port"
 
-service_users:
-  defaultUser: liquid-ceph
-  users:
-    liquid-ceph:
-      username: liquid-ceph
-      # Empty preserves the existing regional Vault reference for liquid-ceph.
-      password: ""
+openstack:
+  # Optional application credential authentication. Define both values in the
+  # secrets repo as secrets-injector references, e.g.:
+  #   applicationCredentialID: vault+kvv2:///secrets/<region>/liquid-ceph/keystone-user/liquid-ceph/application_credential_id
+  #   applicationCredentialSecret: vault+kvv2:///secrets/<region>/liquid-ceph/keystone-user/liquid-ceph/application_credential_secret
+  # secrets-injector keeps the "liquid-ceph-openstack" Secret in sync with vault
+  # and reloader restarts the deployment whenever the Secret changes.
+  # When unset, password authentication for the "liquid-ceph" user is used.
+  applicationCredentialID: ""
+  applicationCredentialSecret: ""
 
 owner-info:
   support-group: containers

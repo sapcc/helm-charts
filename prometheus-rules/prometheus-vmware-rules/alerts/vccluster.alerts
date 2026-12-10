@@ -38,23 +38,29 @@ groups:
 
   - alert: VCClusterFailoverHostCountMismatch
     expr: |
-      (count by (vccluster, vcenter) (vrops_hostsystem_runtime_connectionstate{vccluster=~"productionbb\\d+"}) <= 10
-      and on (vccluster) sum by (vccluster) (vrops_hostsystem_configuration_dasconfig_admissioncontrolpolicy_failoverhost{vccluster=~"productionbb\\d+"}) > 1)
-      or (sum by (vccluster, vcenter) (vrops_hostsystem_configuration_dasconfig_admissioncontrolpolicy_failoverhost{vccluster=~"productionbb\\d+"}) > 2)
-      unless on (vccluster) (vrops_cluster_summary_custom_tag_openstack_nova_traits_decommissioning{summary_custom_tag_openstack_nova_traits_decommissioning="true", vccluster=~"productionbb\\d+"}
-      and vrops_cluster_cluster_running_vms == 0)
-    for: 30m
+      (
+        sum by (vccluster, vcenter, region) (vrops_hostsystem_configuration_dasconfig_admissioncontrolpolicy_failoverhost{vccluster=~"productionbb\\d+", region!~"qa-.*"}) != 1
+        and on (vccluster) count by (vccluster) (vrops_hostsystem_runtime_connectionstate{vccluster=~"productionbb\\d+"}) < 12
+      ) or (
+        sum by (vccluster, vcenter, region) (vrops_hostsystem_configuration_dasconfig_admissioncontrolpolicy_failoverhost{vccluster=~"productionbb\\d+", region!~"qa-.*"}) != 2
+        and on (vccluster) count by (vccluster) (vrops_hostsystem_runtime_connectionstate{vccluster=~"productionbb\\d+"}) >= 12
+      )
+      unless on (vccluster) (
+        vrops_cluster_summary_custom_tag_openstack_nova_traits_decommissioning{summary_custom_tag_openstack_nova_traits_decommissioning="true", vccluster=~"productionbb\\d+"}
+        and vrops_cluster_cluster_running_vms == 0
+      )
+    for: 4h
     labels:
       severity: warning
       tier: vmware
       service: compute
       support_group: compute
       context: "Cluster HA policy"
-      meta: "`{{ $labels.vccluster }}` cluster has more failover hosts configured than expected. For clusters with 10 or fewer hosts, it should be 1; for larger clusters, it should be no more than 2. \nLink to the vCenter: --> <https://{{ $labels.vcenter }}|{{ $labels.vcenter }}>"
-      playbook: https://operations.global.cloud.sap/docs/devops/alert/vcenter/#vcclusterfailoverhostcountmismatch
+      meta: "`{{ $labels.vccluster }}` cluster has an incorrect number of failover hosts configured. Clusters with fewer than 12 hosts should have 1 failover host; clusters with 12 or more hosts should have 2. \nLink to the vCenter: --> <https://{{ $labels.vcenter }}|{{ $labels.vcenter }}>"
+      playbook: https://operations.global.cloud.sap/docs/compute/vmware/vcenter/#vcclusterfailoverhostcountmismatch
     annotations:
-      description: "`{{ $labels.vccluster }}` cluster has more failover hosts configured than expected. For clusters with 10 or fewer hosts, it should be 1; for larger clusters, it should be no more than 2. \nLink to the vCenter: --> <https://{{ $labels.vcenter }}|{{ $labels.vcenter }}>"
-      summary: "`{{ $labels.vccluster }}` cluster has more failover hosts configured than expected. For clusters with 10 or fewer hosts, it should be 1; for larger clusters, it should be no more than 2. \nLink to the vCenter: --> <https://{{ $labels.vcenter }}|{{ $labels.vcenter }}>"
+      description: "`{{ $labels.vccluster }}` cluster has an incorrect number of failover hosts configured. Clusters with fewer than 12 hosts should have 1 failover host; clusters with 12 or more hosts should have 2. \nLink to the vCenter: --> <https://{{ $labels.vcenter }}|{{ $labels.vcenter }}>"
+      summary: "`{{ $labels.vccluster }}` cluster has an incorrect number of failover hosts configured. Clusters with fewer than 12 hosts should have 1 failover host; clusters with 12 or more hosts should have 2. \nLink to the vCenter: --> <https://{{ $labels.vcenter }}|{{ $labels.vcenter }}>"
 
   - alert: VCenterRedundancyLostHALevelNotSet
     expr: count by (vccluster, vcenter) (vrops_hostsystem_configuration_dasconfig_admissioncontrolpolicy_failoverhost{vccluster=~"production.*"} == 1) == 0

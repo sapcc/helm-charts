@@ -293,8 +293,15 @@ Custom DB URL for the global services using percona_cluster
 {{define "horizon_endpoint_host"}}horizon-3.{{ include "host_fqdn" . }}{{end}}
 
 {{define "keystone_api_endpoint_host_admin"}}keystone.{{ include "svc_fqdn" . }}{{end}}
-{{define "keystone_api_endpoint_host_internal"}}keystone.{{ include "svc_fqdn" . }}{{end}}
+{{define "keystone_api_endpoint_host_internal"}}{{ .Values.utils.keystone_api.internal.host | default (include "keystone_api_endpoint_host_public" .) }}{{end}}
 {{define "keystone_api_endpoint_host_public"}}identity-3.{{ include "host_fqdn" . }}{{end}}
+
+{{ define "keystone_api_url_internal" -}}
+{{- $protocol := .Values.utils.keystone_api.internal.protocol | required ".Values.utils.keystone_api.internal.protocol is required" -}}
+{{- $host := include "keystone_api_endpoint_host_internal" . -}}
+{{- $port := .Values.utils.keystone_api.internal.port | required ".Values.utils.keystone_api.internal.port is required" -}}
+{{ $protocol }}://{{ $host }}:{{ $port }}/v3
+{{- end }}
 
 {{define "glance_db_host"}}glance-mariadb.{{ include "svc_fqdn" . }}{{end}}
 {{define "glance_api_endpoint_host_admin"}}glance.{{ include "svc_fqdn" . }}{{end}}
