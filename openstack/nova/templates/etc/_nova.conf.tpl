@@ -58,7 +58,7 @@ num_retries = 10
 [cinder]
 os_region_name = {{.Values.global.region}}
 cross_az_attach={{.Values.cross_az_attach}}
-auth_url = http://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default "5000" }}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 auth_type = v3password
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default" }}
 region_name = {{.Values.global.region}}
@@ -68,7 +68,7 @@ http_retries = {{.Values.cinder_http_retries}}
 
 [neutron]
 service_metadata_proxy = true
-auth_url = http://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default "5000" }}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 auth_type = v3password
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default" }}
 region_name = {{.Values.global.region}}
@@ -82,7 +82,7 @@ auth_type = v3password
 auth_version = v3
 auth_interface = internal
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 user_domain_name = "{{.Values.global.keystone_service_domain | default "Default" }}"
 project_name = "{{.Values.global.keystone_service_project | default "service" }}"
 project_domain_name = "{{.Values.global.keystone_service_domain | default "Default" }}"
@@ -107,7 +107,7 @@ enable_proxy_headers_parsing = true
 [placement]
 auth_type = v3password
 auth_version = v3
-auth_url = http://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default "5000" }}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 user_domain_name = "{{.Values.global.keystone_service_domain | default "Default" }}"
 project_name = "{{.Values.global.keystone_service_project | default "service" }}"
 project_domain_name = "{{.Values.global.keystone_service_domain | default "Default" }}"
@@ -119,14 +119,14 @@ timeout = {{.Values.placement_timeout}}
 
 [barbican]
 backend = barbican
-auth_endpoint = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
+auth_endpoint = {{ include "keystone_api_url_internal" . }}
 
 [service_user]
 send_service_user_token = true
 auth_type = v3password
 auth_version = v3
 auth_interface = internal
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 user_domain_name = "{{.Values.global.keystone_service_domain | default "Default" }}"
 project_name = "{{.Values.global.keystone_service_project | default "service" }}"
 project_domain_name = "{{.Values.global.keystone_service_domain | default "Default" }}"
