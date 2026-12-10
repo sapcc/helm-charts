@@ -59,6 +59,10 @@ initContainers:
     securityContext:
       capabilities:
         add: ["NET_ADMIN"]
+{{- with $ctx.Values.iptables.resources }}
+    resources:
+{{ toYaml . | indent 6 }}
+{{- end }}
     command:
       - /bin/sh
       - -ceu
@@ -141,6 +145,10 @@ initContainers:
       - name: agent-sandbox-envoy
         mountPath: /etc/envoy
         readOnly: true
+{{- with $ctx.Values.envoy.resources }}
+    resources:
+{{ toYaml . | indent 6 }}
+{{- end }}
 containers:
   - name: {{ $ctx.Values.agent.container.name }}
     image: {{ $ctx.Values.agent.container.image | quote }}
@@ -166,6 +174,10 @@ containers:
       - name: agent-home
         mountPath: /home/agent
 {{- with $ctx.Values.agent.container.volumeMounts }}
+{{ toYaml . | indent 6 }}
+{{- end }}
+{{- with $ctx.Values.agent.container.resources }}
+    resources:
 {{ toYaml . | indent 6 }}
 {{- end }}
 volumes:
