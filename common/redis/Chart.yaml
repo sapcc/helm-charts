@@ -55,4 +55,15 @@ name: redis
 #
 # 2.6.0
 # - Removed support for not-working stakater/Reloader annotations.
-version: 2.6.7 # this version number is SemVer as it gets used to auto bump
+#
+# 2.7.0
+# - The redis Deployment and the metrics exporter Deployment now carry
+#   `secret.reloader.stakater.com/reload: <password secret>`, so `stakater/Reloader`
+#   rolls them when the password Secret changes. The secret is `{{ fullname }}` with
+#   `.Values.redisPassword` set, and `{{ fullname }}-user-default` otherwise. Unlike the
+#   annotations removed in 2.6.0, this is the explicit form used by other charts
+#   (e.g. common/mariadb, common/mysql_metrics) and it does not rely on the Secret
+#   being annotated. Needed because `checksum/secrets` only moves with the chart value
+#   `.Values.redisPassword`: a Secret patched in place (secrets-injector after a Vault
+#   rotation) leaves the pod running the old password.
+version: 2.7.0 # this version number is SemVer as it gets used to auto bump
