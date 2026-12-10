@@ -121,9 +121,7 @@ metadata:
 data:
   init.sh: |
     storage_mountpoint={{ .Values.storage_mountpoint | default "/var/lib/bind" | quote }}
-    export storage_mountpoint
 
-    mkdir -p "$storage_mountpoint"
     chown -R named: "$storage_mountpoint"
 
     {{- if eq .Values.name "bind-nsm" }}
@@ -135,7 +133,7 @@ data:
     # invoke pre-start scripts if found
     if [ -e /opt/bind/scripts/copy-etc-bind-to-pvc.sh ]; then
       echo "Invoking pre-start scripts..."
-      /opt/bind/scripts/copy-etc-bind-to-pvc.sh
+      /opt/bind/scripts/copy-etc-bind-to-pvc.sh "$storage_mountpoint"
     fi
 
     exec named -c /etc/bind/named.conf -g -u named
