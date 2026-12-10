@@ -67,7 +67,14 @@ images:
     tag: 3.5.16-0
 
 etcd:
+  # Required: the chart rejects unencrypted runtime clusters.
   useEncryption: true
+
+# Each cluster can set encryptionDelivery: secret or inline (default).
+# secret seeds a Kubernetes Secret once and keeps static KCP references.
+# inline requires encryptionConfigContent or the legacy additionalConfig.secrets file.
+# Delivery does not enable rotation; configure the external rotation pipeline separately.
+# Only newly seeded Secrets get the move label; label existing Secrets before a move.
 
 maintenanceController:
   enabled: false
