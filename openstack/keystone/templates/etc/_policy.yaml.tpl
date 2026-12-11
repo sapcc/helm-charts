@@ -40,10 +40,9 @@
   'cloud_dns_admin':%(target.role.name)s or
   'cloud_dns_viewer':%(target.role.name)s or
   'cloud_dns_backup':%(target.role.name)s or
+  'cloud_dns_ops':%(target.role.name)s or
+  'cloud_dns_support':%(target.role.name)s or
   'dns_admin':%(target.role.name)s or
-  'dns_hostmaster':%(target.role.name)s or
-  'dns_zonemaster':%(target.role.name)s or
-  'dns_mailmaster':%(target.role.name)s or
   'cloud_image_admin':%(target.role.name)s or
   'cloud_compute_admin':%(target.role.name)s or
   'cloud_compute_viewer':%(target.role.name)s or
@@ -72,6 +71,13 @@
 "blocklisted_role_grant_ok": "not rule:blocklist_roles or rule:admin_domain_recipient"
 "restricted_project_grant_ok": "not rule:blocklist_projects or rule:admin_domain_recipient"
 {{- end }}
+
+# ccloud: dns ops roles are kept out of blocklist_roles so that the
+# adminDomainIds recipient restriction does not apply to them; like
+# blocklisted roles, they cannot be assigned by domain/project admins.
+"dns_ops_roles": "'dns_hostmaster':%(target.role.name)s or
+  'dns_zonemaster':%(target.role.name)s or
+  'dns_mailmaster':%(target.role.name)s"
 
 # Show access rule details.
 # GET  /v3/users/{user_id}/access_rules/{access_rule_id}
@@ -456,11 +462,11 @@
 "identity:remove_endpoint_group_from_project": "rule:cloud_admin"
 
 # grant-specific rules
-"domain_admin_for_grants": "(rule:domain_admin_for_global_role_grants or rule:domain_admin_for_domain_role_grants) and not rule:blocklist_roles and not rule:blocklist_projects"
+"domain_admin_for_grants": "(rule:domain_admin_for_global_role_grants or rule:domain_admin_for_domain_role_grants) and not rule:blocklist_roles and not rule:dns_ops_roles and not rule:blocklist_projects"
 "domain_admin_for_global_role_grants": "rule:admin_required and None:%(target.role.domain_id)s and rule:domain_admin_grant_match"
 "domain_admin_for_domain_role_grants": "rule:admin_required and domain_id:%(target.role.domain_id)s and rule:domain_admin_grant_match"
 "domain_admin_grant_match": "domain_id:%(domain_id)s or domain_id:%(target.project.domain_id)s"
-"project_admin_for_grants": "(rule:project_admin_for_global_role_grants or rule:project_admin_for_domain_role_grants) and not rule:blocklist_roles and not rule:blocklist_projects"
+"project_admin_for_grants": "(rule:project_admin_for_global_role_grants or rule:project_admin_for_domain_role_grants) and not rule:blocklist_roles and not rule:dns_ops_roles and not rule:blocklist_projects"
 "project_admin_for_global_role_grants": "(rule:admin_required or role:role_admin) and None:%(target.role.domain_id)s and (project_id:%(project_id)s or project_id:%(target.project.parent_id)s)"
 "project_admin_for_domain_role_grants": "(rule:admin_required or role:role_admin) and project_domain_id:%(target.role.domain_id)s and (project_id:%(project_id)s or project_id:%(target.project.parent_id)s)"
 "domain_admin_for_list_grants": "rule:admin_required and rule:domain_admin_grant_match"
