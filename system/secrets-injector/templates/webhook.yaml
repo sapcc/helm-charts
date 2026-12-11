@@ -24,8 +24,10 @@ webhooks:
   admissionReviewVersions: ["v1"]
   sideEffects: None
   timeoutSeconds: {{ .Values.webhook.timeoutSeconds }}
+  matchConditions:
+  - name: 'exclude-webhook-cert-secret'
+    expression: '!(object.metadata.name == "{{ .Values.webhook.certSecretName }}" && object.metadata.namespace == "{{ .Release.Namespace }}")'
   {{- if .Values.webhook.matchConditions }}
-  matchConditions: # webhook is called, when all conditions are true
   - name: 'exclude-opt-out-secrets'
     expression: 'object.metadata.?annotations["cloud.sap/inject-secrets"].orValue("") != "false"'
   - name: 'exclude-owner-cert-manager'
