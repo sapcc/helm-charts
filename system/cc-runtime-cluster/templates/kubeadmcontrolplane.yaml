@@ -1,8 +1,5 @@
 {{- range $cluster := .Values.clusters }}
 {{ $apiserver := printf "apiserver.runtime.%s.cloud.sap" (default $.Values.global.region $cluster.region) }}
-{{- if ne (toString $.Values.etcd.useEncryption) "true" }}
-{{- fail "etcd.useEncryption must be true" }}
-{{- end }}
 {{- $delivery := default "inline" $cluster.encryptionDelivery }}
 {{- if not (has $delivery (list "secret" "inline")) }}
 {{- fail "encryptionDelivery must be secret or inline" }}
