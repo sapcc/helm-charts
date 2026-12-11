@@ -64,7 +64,7 @@ enforce_scope = {{ .Values.oslo_policy.enforce_scope }}
 enforce_new_defaults = {{ .Values.oslo_policy.enforce_new_defaults }}
 
 [nova]
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000 }}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 # DEPRECATED: auth_plugin
 auth_plugin = v3password
 auth_type = v3password
@@ -72,29 +72,29 @@ region_name = {{.Values.global.region}}
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
-insecure = True
+insecure = False
 endpoint_type = internal
 
 [placement]
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000 }}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 auth_type = v3password
 region_name = {{.Values.global.region}}
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
-insecure = True
+insecure = False
 endpoint_type = internal
 
 [designate]
 url =  {{.Values.global.designate_api_endpoint_protocol_admin | default "http"}}://{{include "designate_api_endpoint_host_admin" .}}:{{ .Values.global.designate_api_port_admin| default 9001 }}/v2
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000 }}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 auth_plugin = v3password
 auth_type = v3password
 region_name = {{.Values.global.region}}
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = master
 project_domain_name = ccadmin
-insecure = True
+insecure = False
 allow_reverse_dns_lookup = {{.Values.global.designate_allow_reverse_dns_lookup | default "False"}}
 ipv4_ptr_zone_prefix_size = 24
 ptr_zone_email = dns@sap-ag.de
@@ -124,14 +124,14 @@ auth_plugin = v3password
 auth_version = v3
 auth_interface = internal
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
-auth_url = {{.Values.global.keystone_api_endpoint_protocol_internal | default "http"}}://{{include "keystone_api_endpoint_host_internal" .}}:{{ .Values.global.keystone_api_port_internal | default 5000}}/v3
+auth_url = {{ include "keystone_api_url_internal" . }}
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project |  default "service"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 region_name = {{.Values.global.region}}
 memcached_servers = {{ .Chart.Name }}-memcached.{{ include "svc_fqdn" . }}:{{ .Values.memcached.memcached.port | default 11211 }}
 service_token_roles_required = True
-insecure = True
+insecure = False
 token_cache_time = 600
 memcache_use_advanced_pool = True
 include_service_catalog = true
