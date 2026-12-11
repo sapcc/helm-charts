@@ -21,14 +21,6 @@ data:
 
       allow-new-zones yes;
 
-      {{- range $group, $ips := .Values.masters }}
-      masters {{ $group }} {
-      {{- range $ips }}
-        {{ . }};
-      {{- end }}
-      };
-      {{- end }}
-
       {{- if .Values.also_notify }}
       notify yes;
       also-notify {
@@ -71,6 +63,7 @@ data:
       {{- end }}
      };
      include "/etc/bind/named.conf.controls";
+     include "/etc/bind/named.conf.masters";
      include "/etc/bind/tsig.conf";
      statistics-channels {
       inet 127.0.0.1 port {{ .Values.stats_port }} allow { 127.0.0.1; };
@@ -89,6 +82,10 @@ data:
      include "{{ . }}";
      {{- end }}
      {{- end }}
+
+  named.conf.masters: |
+    {{- include (print .Template.BasePath "/etc/_named.conf.masters.tpl") . | indent 4 }}
+
 {{ end }}
 
 {{- if .Values.bind_scripts }}
