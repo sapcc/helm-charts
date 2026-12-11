@@ -9,6 +9,7 @@ backup_swift_url = https://objectstore-3.{{.Values.global.region}}.{{.Values.glo
 {{- end }}
 backup_swift_auth_version = 2
 backup_driver = cinder.backup.drivers.swift.SwiftBackupDriver
+backup_use_same_host = {{ .Values.backup_sidecar.enabled }}
 
 enable_v2_api = True
 enable_v3_api = True
