@@ -73,6 +73,7 @@ region_name = {{ .Values.global.region }}
 auth_type = v3password
 auth_version = v3
 www_authenticate_uri = https://{{include "keystone_api_endpoint_host_public" .}}/v3
+auth_url = https://{{include "keystone_api_endpoint_host_public" .}}/v3
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
