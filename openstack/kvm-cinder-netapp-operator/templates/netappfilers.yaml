@@ -12,6 +12,13 @@ spec:
   filerfqdn: {{ required ".fqdn missing" .fqdn }}
   filersecretstoconsider: {{ required ".filersecretstoconsider missing" .filersecretstoconsider }}
   secretname: {{ required ".Values.netapp_secret_name missing" .Values.netapp_secret_name }}
+  {{- if not (all (hasKey . "vlannetboxids") (hasKey . "vlanvids") (hasKey . "vlanroleidsazspecific") (hasKey . "vlanroleidsregionwide")) }}
+  {{- fail "all of .vlannetboxids, .vlanvids, .vlanroleidsazspecific and .vlanroleidsregionwide must exist but may be empty" }}
+  {{- end }}
+  vlannetboxids: {{ .vlannetboxids | toJson }}
+  vlanvids: {{ .vlanvids | toJson }}
+  vlanroleidsazspecific: {{ .vlanroleidsazspecific | toJson }}
+  vlanroleidsregionwide: {{ .vlanroleidsregionwide | toJson }}
   volumeregex: {{ required ".volumeregex missing" .volumeregex }}
 ---
 {{- end}}
