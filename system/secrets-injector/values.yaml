@@ -18,6 +18,14 @@ webhook:
   timeoutSeconds: 15
   genericRules: []
   matchConditions: false
+  # the webhook serving cert is managed in-process by cert-controller, which
+  # stores it in this secret. the name is shared by the deployment env, the
+  # placeholder secret, the cert volume and the webhook's self-exclusion rule.
+  certSecretName: secrets-injector-server-cert
+  # set useExisting when that secret is provisioned outside this chart (the
+  # chart then does not create the empty placeholder secret).
+  secret:
+    useExisting: false
   labels:
     remediation.webhook.shoot.gardener.cloud/exclude: "true"
   extraConditions: []
