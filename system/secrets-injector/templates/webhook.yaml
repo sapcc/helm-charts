@@ -2,12 +2,10 @@ apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
 metadata:
   name: "secrets-injector.cloud.sap"
-  annotations:
-    cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/secrets-injector
-    {{- if .Values.webhook.labels }}
+  {{- if .Values.webhook.labels }}
   labels:
     {{- toYaml .Values.webhook.labels | nindent 4 }}
-    {{- end }}
+  {{- end }}
 webhooks:
 - name: "secrets-injector.cloud.sap"
   failurePolicy: {{ .Values.webhook.failurePolicy }}
