@@ -21,6 +21,14 @@ data:
 
       allow-new-zones yes;
 
+      {{- range $group, $ips := .Values.masters }}
+      masters {{ $group }} {
+      {{- range $ips }}
+        {{ . }};
+      {{- end }}
+      };
+      {{- end }}
+
       {{- if .Values.also_notify }}
       notify yes;
       also-notify {
