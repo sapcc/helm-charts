@@ -77,3 +77,22 @@ Create the name of the service account to use
     {{- end -}}
     {{- $escaped -}}
 {{- end -}}
+
+{{/* Emit the rgwConfigFromSecret entries wiring the Barbican RGW options to ceph-barbican-secret. */}}
+{{/* Caller provides the "rgwConfigFromSecret:" header and the enabled guard. Keys match ceph-barbican-secret.yaml. */}}
+{{- define "cc-ceph.barbicanRgwConfigFromSecret" -}}
+{{- $keys := list
+    "rgw_crypt_s3_kms_backend"
+    "rgw_barbican_url"
+    "rgw_keystone_barbican_user"
+    "rgw_keystone_barbican_password"
+    "rgw_keystone_barbican_project"
+    "rgw_keystone_barbican_domain"
+-}}
+{{- range $i, $key := $keys }}
+{{- if $i }}
+{{ end }}{{ $key }}:
+  name: ceph-barbican-secret
+  key: {{ $key }}
+{{- end }}
+{{- end -}}
