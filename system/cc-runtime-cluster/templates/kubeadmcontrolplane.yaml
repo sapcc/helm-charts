@@ -1,6 +1,12 @@
 {{- range $cluster := .Values.clusters }}
 {{ $apiserver := printf "apiserver.runtime.%s.cloud.sap" (default $.Values.global.region $cluster.region) }}
-{{- $encEnabled := or $cluster.etcdEncryption $cluster.encryptionConfigContent $.Values.etcd.useEncryption }}
+{{- $delivery := default "inline" $cluster.encryptionDelivery }}
+{{- if not (has $delivery (list "secret" "inline")) }}
+{{- fail "encryptionDelivery must be secret or inline" }}
+{{- end }}
+{{- if and (eq $delivery "inline") (not (or $cluster.encryptionConfigContent $.Values.additionalConfig.secrets)) }}
+{{- fail "inline encryptionDelivery needs encryptionConfigContent or additionalConfig.secrets" }}
+{{- end }}
 ---
 kind: KubeadmControlPlane
 apiVersion: controlplane.cluster.x-k8s.io/v1beta2
@@ -80,10 +86,8 @@ spec:
             value: {{ $.Values.controlplane.port | quote }}
           - name: authentication-config
             value: "/etc/kubernetes/authentication.yaml"
-          {{- if $encEnabled }}
           - name: encryption-provider-config
             value: "/etc/kubernetes/enc/enc.yaml"
-          {{- end }}
           - name: audit-log-path
             value: "/var/log/kubernetes/audit/audit.log"
           - name: audit-policy-file
@@ -104,13 +108,11 @@ spec:
             mountPath: "/etc/kubernetes/authentication.yaml"
             readOnly: true
             pathType: File
-        {{- if $encEnabled }}
           - name: "encryption-config"
             hostPath: "/etc/kubernetes/enc/enc.yaml"
             mountPath: "/etc/kubernetes/enc/enc.yaml"
             readOnly: true
             pathType: File
-        {{- end }}
           - name: audit-logs
             hostPath: "/var/log/kubernetes/audit"
             mountPath: "/var/log/kubernetes/audit"
@@ -365,22 +367,9 @@ spec:
       path: /etc/kubernetes/audit-policy.yaml
       permissions: "0644"
 
-{{/*
-  Etcd encryption: enc.yaml + enc_previous.yaml delivered via
-  files[].contentFrom.secret (static ref, no lookup). CAPI resolves the
-  Secret at bootstrap-data generation time. Falls back to inline content
-  for CI (encryptionConfigContent). Only activates for etcdEncryption: true;
-  legacy additionalConfig.secrets path (etcd.useEncryption) is unaffected.
-*/}}
-{{- if $cluster.etcdEncryption }}
+{{/* Secret references remain unchanged before and after a management-cluster move. */}}
+{{- if eq $delivery "secret" }}
 {{- $secretName := default "etcd-encryption-config" $cluster.encryptionSecretName }}
-{{- if $cluster.encryptionConfigContent }}
-    - content: |
-{{ $cluster.encryptionConfigContent | trim | indent 8 }}
-      owner: root:root
-      path: /etc/kubernetes/enc/enc.yaml
-      permissions: "0600"
-{{- else }}
     - contentFrom:
         secret:
           name: {{ $secretName }}
@@ -396,7 +385,12 @@ spec:
       owner: root:root
       path: /etc/kubernetes/enc/enc_previous.yaml
       permissions: "0600"
-{{- end }}
+{{- else if $cluster.encryptionConfigContent }}
+    - content: |
+{{ $cluster.encryptionConfigContent | trim | indent 8 }}
+      owner: root:root
+      path: /etc/kubernetes/enc/enc.yaml
+      permissions: "0600"
 {{- end }}
 
     format: ignition

@@ -39,22 +39,16 @@ additionalConfig:
                 username:
                   claim: 'name'
                   prefix: ''
-  secrets: |
-    - path: /etc/kubernetes/enc/enc.yaml
-      filesystem: root
-      mode: 0644
-      overwrite: true
-      contents:
-        inline: |
-          Foo Bar
 
 clusters:
   - name: rt-test-1
     namespace: capi-runtime
+    encryptionDelivery: secret
     metallb:
       subnet: "10.20.30.0/26"
   - name: rt-test-7
     namespace: capi-runtime-7
+    encryptionDelivery: secret
     metallb:
       subnet: "10.20.30.64/26"
     user:
@@ -62,12 +56,13 @@ clusters:
       passwordhash: bar
   - name: rt-test-8
     namespace: capi-runtime-8
+    encryptionDelivery: secret
     machineTemplateMetadata:
       interfaces: "eno*"
       vlan: "920"
   - name: rt-test-enc
     namespace: capi-runtime-enc
-    etcdEncryption: true
+    encryptionDelivery: inline
     encryptionConfigContent: |
       apiVersion: apiserver.config.k8s.io/v1
       kind: EncryptionConfiguration
@@ -75,6 +70,10 @@ clusters:
         - resources:
             - secrets
           providers:
+            - aescbc:
+                keys:
+                  - name: example-key
+                    secret: YWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWFhYWE=
             - identity: {}
     metallb:
       subnet: "10.20.30.128/26"
