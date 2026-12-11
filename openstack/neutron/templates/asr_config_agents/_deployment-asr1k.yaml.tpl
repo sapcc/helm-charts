@@ -36,6 +36,7 @@ spec:
         prometheus.io/scrape: "true"
         prometheus.io/targets: {{ required ".Values.metrics.prometheus missing" $context.Values.metrics.prometheus | quote }}
         configmap-asr1k-{{ $config_agent.name }}-hash: {{ tuple $context $config_agent |include "asr1k_configmap" | sha256sum  }}
+        configmap-etc-hash: {{ include (print $.Template.BasePath "/configmap-etc.yaml") $ | sha256sum }}
         secret-asr1k-{{ $config_agent.name }}-hash: {{ tuple $context $config_agent |include "asr1k_secret" | sha256sum  }}
         secret-neutron-common-hash: {{ include (print $context.Template.BasePath "/secret-neutron-common.yaml") $context | sha256sum }}
         {{- include "utils.linkerd.pod_and_service_annotation" $context | indent 8 }}
