@@ -2,6 +2,16 @@
 # (system/opensearch-logs/values.yaml) or in the per-landscape secrets file at
 # ~/SAPDevelop/git/cc/secrets/scaleout/<cluster>/values/opensearch-logs.yaml.
 
+# `global:` is populated by Helm from the parent chart. Declaring these keys
+# here makes them visible to subchart templates — without this block the
+# subchart sees `.Values.global == nil`.
+global:
+  registry: DEFINED-IN-PARENT
+  linkerd_enabled: false
+  linkerd_requested: false
+  opensearchTools:
+    tag: "latest"
+
 # Toggle the whole vendor (pod, PVC, secret). Nothing is rendered when false.
 # The chart dependency in ../../Chart.yaml also gates this via
 # `condition: opensearch-dump.enabled`, so a false here produces no manifests.
