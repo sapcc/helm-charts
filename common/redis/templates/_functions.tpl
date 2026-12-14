@@ -28,7 +28,7 @@
 {{/* -----BEGIN TAGS_JSON PAYLOAD----- */}}
 {
   "alpine-kubectl": {
-    "latest": "latest-20261210125730"
+    "latest": "latest-20261214125635"
   },
   "alpine-valkey": {
     "9.1": "9.1-20261202013911"
