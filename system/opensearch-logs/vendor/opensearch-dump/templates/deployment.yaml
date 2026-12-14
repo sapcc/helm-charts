@@ -35,6 +35,27 @@ spec:
       affinity:
         {{- toYaml . | nindent 8 }}
       {{- end }}
+      {{- if .Values.initChown.enabled }}
+      initContainers:
+        # Same spec as the fsgroup-volume init container in the upstream
+        # opensearch chart: chown -R 1000:1000 the data mount as root so the
+        # main container (running as the opensearch user) can write to it.
+        - name: fsgroup-volume
+          image: {{ required "opensearch-dump: initChown.image must be set (per-landscape, e.g. a busybox mirror) when initChown.enabled=true" .Values.initChown.image | quote }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: ["sh", "-c"]
+          args:
+            - chown -R {{ .Values.initChown.uid }}:{{ .Values.initChown.gid }} {{ .Values.dataPath }}
+          securityContext:
+            runAsUser: 0
+          {{- with .Values.initChown.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.dataPath }}
+      {{- end }}
       containers:
         - name: dump
           image: "{{ .Values.global.registry }}/opensearch-tools:{{ .Values.global.opensearchTools.tag }}"
