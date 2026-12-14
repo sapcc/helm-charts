@@ -18,6 +18,9 @@ spec:
         component: opensearch-dump
       annotations:
         checksum/secrets: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+        {{- if and $.Values.global.linkerd_enabled $.Values.global.linkerd_requested }}
+        linkerd.io/inject: enabled
+        {{- end }}
     spec:
       restartPolicy: Always
       {{- with .Values.nodeSelector }}
