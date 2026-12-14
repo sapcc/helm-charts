@@ -1,0 +1,52 @@
+suite: deployment
+templates:
+  - templates/deployment.yaml
+  - templates/configmap.yaml
+  - templates/secret.yaml
+values:
+  - ../ci/test-values.yaml
+
+tests:
+  - it: should render checksum/secret with default empty accounts
+    template: templates/deployment.yaml
+    asserts:
+      - matchRegex:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          pattern: "^[0-9a-f]{64}$"
+
+  - it: should render checksum/config and checksum/secret pod annotations
+    set:
+      config.accounts:
+        - url: https://vault.example.local
+          approle:
+            mount: approle
+            roleID: role-1
+            secretID: secret-1
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: 814f9aebb2696a8d8ea81ba346a8f75c53115621e037e75ec152fb5a12985bbc
+      - equal:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          value: 4bba67b67e6359b8f7b5eb3d25a144082059e5cf3f3a91ec92537d7f8125e9aa
+
+  - it: should change checksum/secret when an AppRole secretID changes
+    set:
+      config.accounts:
+        - url: https://vault.example.local
+          approle:
+            mount: approle
+            roleID: role-1
+            secretID: secret-2
+    template: templates/deployment.yaml
+    asserts:
+      - equal:
+          path: spec.template.metadata.annotations["checksum/config"]
+          value: 814f9aebb2696a8d8ea81ba346a8f75c53115621e037e75ec152fb5a12985bbc
+      - notEqual:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          value: 4bba67b67e6359b8f7b5eb3d25a144082059e5cf3f3a91ec92537d7f8125e9aa
+      - equal:
+          path: spec.template.metadata.annotations["checksum/secret"]
+          value: bea754b71a7f57cb8f3efa959ee9d370098bafc337f6a273ca9c3d2d1eb71f29
