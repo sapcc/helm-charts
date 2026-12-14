@@ -1,0 +1,15 @@
+{{- if not .Values.webhook.certController.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: secrets-injector
+  namespace: {{ .Release.Namespace }}
+spec:
+  dnsNames:
+  - secrets-injector.{{ .Release.Namespace }}.svc
+  - secrets-injector.{{ .Release.Namespace }}.svc.cluster.local
+  issuerRef:
+    kind: Issuer
+    name: secrets-injector-selfsigned-issuer
+  secretName: {{ .Values.webhook.certSecretName }}
+{{- end }}
