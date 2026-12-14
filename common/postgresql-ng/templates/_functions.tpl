@@ -32,7 +32,7 @@
 {{/* -----BEGIN TAGS_JSON PAYLOAD----- */}}
 {
   "alpine-kubectl": {
-    "latest": "latest-20261210125730"
+    "latest": "latest-20261214125635"
   },
   "alpine-psql": {
     "latest": "latest-20261204072614"
