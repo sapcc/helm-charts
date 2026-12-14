@@ -12,8 +12,13 @@ enabled: false
 # job and the cron-cleanup/ism jobs use). Registry and tag come from the
 # parent chart's `global.registry` and `global.opensearchTools.tag`, so no
 # per-vendor image config is needed.
+#
+# Pull policy defaults to Always because the build pipeline tags the image
+# as `latest` on every commit and no explicit version is pinned at deploy
+# time. Without Always, a node that already cached `latest` keeps running
+# the old image after a new push.
 image:
-  pullPolicy: IfNotPresent
+  pullPolicy: Always
 
 # OpenSearch endpoint the dump talks to. Set per-landscape in the secrets file.
 endpoint: ""
