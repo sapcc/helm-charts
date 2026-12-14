@@ -3,7 +3,7 @@
 {{/* -----BEGIN TAGS_JSON PAYLOAD----- */}}
 {
   "alpine-kubectl-tools": {
-    "latest": "latest-20261210121556"
+    "latest": "latest-20261214131640"
   }
 }
 {{/* -----END TAGS_JSON PAYLOAD----- */}}
