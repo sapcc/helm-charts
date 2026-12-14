@@ -1,0 +1,129 @@
+suite: CephCluster CephX configuration
+templates:
+  - cephcluster.yaml
+values:
+  - ../ci/test-values.yaml
+tests:
+  - it: omits security when no CephX settings are configured
+    asserts:
+      - notExists:
+          path: spec.security
+
+  - it: omits security when CephX settings are empty
+    set:
+      security.cephx: {}
+    asserts:
+      - notExists:
+          path: spec.security
+
+  - it: preserves existing daemon rotation settings without adding a key type or CSI settings
+    set:
+      security.cephx.daemon:
+        keyRotationPolicy: KeyGeneration
+        keyGeneration: 2
+    asserts:
+      - equal:
+          path: spec.security.cephx.daemon
+          value:
+            keyRotationPolicy: KeyGeneration
+            keyGeneration: 2
+      - notExists:
+          path: spec.security.cephx.csi
+
+  - it: supports an allowlist-only configuration
+    set:
+      security.cephx.allowedCiphers: [aes256k, aes]
+    asserts:
+      - equal:
+          path: spec.security.cephx
+          value:
+            allowedCiphers: [aes256k, aes]
+
+  - it: supports a daemon key type without emitting unspecified rotation fields
+    set:
+      security.cephx.daemon:
+        keyType: aes256k
+    asserts:
+      - equal:
+          path: spec.security.cephx.daemon
+          value:
+            keyType: aes256k
+
+  - it: preserves an explicit zero daemon key generation
+    set:
+      security.cephx.daemon:
+        keyType: aes256k
+        keyRotationPolicy: KeyGeneration
+        keyGeneration: 0
+    asserts:
+      - equal:
+          path: spec.security.cephx.daemon
+          value:
+            keyType: aes256k
+            keyRotationPolicy: KeyGeneration
+            keyGeneration: 0
+
+  - it: preserves disabled daemon rotation without requiring a generation
+    set:
+      security.cephx.daemon:
+        keyRotationPolicy: Disabled
+    asserts:
+      - equal:
+          path: spec.security.cephx.daemon
+          value:
+            keyRotationPolicy: Disabled
+
+  - it: renders AES CSI settings alongside AES256K daemon settings
+    set:
+      security.cephx:
+        daemon:
+          keyType: aes256k
+          keyRotationPolicy: KeyGeneration
+          keyGeneration: 2
+        allowedCiphers: [aes256k, aes]
+        csi:
+          keyType: aes
+          keyRotationPolicy: KeyGeneration
+          keyGeneration: 1
+          keepPriorKeyCountMax: 1
+    asserts:
+      - equal:
+          path: spec.security.cephx
+          value:
+            daemon:
+              keyType: aes256k
+              keyRotationPolicy: KeyGeneration
+              keyGeneration: 2
+            allowedCiphers: [aes256k, aes]
+            csi:
+              keyType: aes
+              keyRotationPolicy: KeyGeneration
+              keyGeneration: 1
+              keepPriorKeyCountMax: 1
+
+  - it: preserves an explicit zero prior-key retention count for CSI-only settings
+    set:
+      security.cephx.csi:
+        keyType: aes
+        keyRotationPolicy: KeyGeneration
+        keyGeneration: 3
+        keepPriorKeyCountMax: 0
+    asserts:
+      - equal:
+          path: spec.security.cephx
+          value:
+            csi:
+              keyType: aes
+              keyRotationPolicy: KeyGeneration
+              keyGeneration: 3
+              keepPriorKeyCountMax: 0
+
+  - it: renders only the configured CSI fields
+    set:
+      security.cephx.csi:
+        keyType: aes
+    asserts:
+      - equal:
+          path: spec.security.cephx.csi
+          value:
+            keyType: aes

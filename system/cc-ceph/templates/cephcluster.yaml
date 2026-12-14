@@ -13,14 +13,25 @@ spec:
     cephx:
       {{- if .Values.security.cephx.daemon }}
       daemon:
-        keyRotationPolicy: {{ .Values.security.cephx.daemon.keyRotationPolicy }}
+        {{- if .Values.security.cephx.daemon.keyType }}
+        keyType: {{ .Values.security.cephx.daemon.keyType | quote }}
+        {{- end }}
+        {{- with .Values.security.cephx.daemon.keyRotationPolicy }}
+        keyRotationPolicy: {{ . }}
+        {{- end }}
+        {{- if hasKey .Values.security.cephx.daemon "keyGeneration" }}
         keyGeneration: {{ .Values.security.cephx.daemon.keyGeneration }}
+        {{- end }}
       {{- end }}
       {{- if .Values.security.cephx.allowedCiphers }}
       allowedCiphers:
         {{- range .Values.security.cephx.allowedCiphers }}
         - {{ . }}
         {{- end }}
+      {{- end }}
+      {{- with .Values.security.cephx.csi }}
+      csi:
+        {{- toYaml . | nindent 8 }}
       {{- end }}
   {{- end }}
   mon:
