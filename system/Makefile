@@ -331,18 +331,12 @@ build-metal-onboarding-operator-remote:
 	@helm dep up metal-onboarding-operator-remote
 	@helm template metal-onboarding-operator \
 		metal-onboarding-operator-remote/charts/metal-onboarding-operator*.tgz \
-		--set clusterName=dummy \
-		--include-crds | \
-		yq eval 'select(.kind == "CustomResourceDefinition")' - \
-		> metal-onboarding-operator-remote/managedresources/crds.yaml
-	@helm template metal-onboarding-operator \
-		metal-onboarding-operator-remote/charts/metal-onboarding-operator*.tgz \
-		--set clusterName=dummy \
-		-n kube-system | \
-		yq eval 'select(.kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
+		-n kube-system \
+		-f metal-onboarding-operator-remote/values-managed-resources.yaml | \
+		yq eval 'select(.kind == "CustomResourceDefinition" or .kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
 		yq eval 'del(.metadata.labels)' - \
-		> metal-onboarding-operator-remote/managedresources/rbac.yaml
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-onboarding-operator-remote/Chart.yaml
+		> metal-onboarding-operator-remote/managedresources/crds-and-rbac.yaml
+	@yq -i '.version |= (split(".") | .[2] = ((.[2] | tonumber) + 1) | join("."))' metal-onboarding-operator-remote/Chart.yaml
 
 build-argora-operator:
 	@helm dep up argora-operator
