@@ -1,0 +1,79 @@
+{{- if .Values.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opensearch-dump
+  labels:
+    component: opensearch-dump
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      component: opensearch-dump
+  template:
+    metadata:
+      labels:
+        component: opensearch-dump
+      annotations:
+        checksum/secrets: {{ include (print $.Template.BasePath "/secrets.yaml") . | sha256sum }}
+    spec:
+      restartPolicy: Always
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: dump
+          image: "{{ .Values.global.registry }}/opensearch-tools:{{ .Values.global.opensearchTools.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          # Override the opensearch-tools default entrypoint — we don't want to
+          # start OpenSearch in this pod; we want a long-lived shell to exec into.
+          command: ["sleep", "infinity"]
+          env:
+            - name: ENDPOINT
+              value: {{ .Values.endpoint | quote }}
+            - name: OS_USER
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-dump-creds
+                  key: OS_USER
+            - name: OS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: opensearch-dump-creds
+                  key: OS_PASSWORD
+            - name: OUT_DIR
+              value: "{{ .Values.dataPath }}/opensearch-dump"
+            - name: DEFAULT_WORKERS
+              value: {{ .Values.defaultWorkers | quote }}
+            - name: DEFAULT_CHUNK_BYTES
+              value: {{ .Values.defaultChunkBytes | quote }}
+            - name: DEFAULT_PAGE_SIZE
+              value: {{ .Values.defaultPageSize | quote }}
+            - name: DEFAULT_ZSTD_LEVEL
+              value: {{ .Values.defaultZstdLevel | quote }}
+          volumeMounts:
+            - name: data
+              mountPath: {{ .Values.dataPath }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "test -x /usr/local/bin/opensearch-dump"]
+            initialDelaySeconds: 5
+            periodSeconds: 30
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: opensearch-dump-data
+{{- end }}

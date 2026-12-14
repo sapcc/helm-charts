@@ -1,0 +1,60 @@
+# Default values for opensearch-dump. Override in the parent chart's values.yaml
+# (system/opensearch-logs/values.yaml) or in the per-landscape secrets file at
+# ~/SAPDevelop/git/cc/secrets/scaleout/<cluster>/values/opensearch-logs.yaml.
+
+# Toggle the whole vendor (pod, PVC, secret). Nothing is rendered when false.
+# The chart dependency in ../../Chart.yaml also gates this via
+# `condition: opensearch-dump.enabled`, so a false here produces no manifests.
+enabled: false
+
+# The pod reuses the opensearch-tools image, built from
+# ~/SAPDevelop/git/cc/opensearch-tools (same image the install-security-config
+# job and the cron-cleanup/ism jobs use). Registry and tag come from the
+# parent chart's `global.registry` and `global.opensearchTools.tag`, so no
+# per-vendor image config is needed.
+image:
+  pullPolicy: IfNotPresent
+
+# OpenSearch endpoint the dump talks to. Set per-landscape in the secrets file.
+endpoint: ""
+
+# OpenSearch credentials. Set via the per-landscape secrets file. Never commit.
+auth:
+  username: "admin"
+  password: ""
+
+# Resource requests/limits for the dump container. Python + zstd at level 3
+# across 12 workers fits comfortably in these limits; raise memory if you crank
+# --workers past ~24.
+resources:
+  requests:
+    cpu: "2"
+    memory: "4Gi"
+  limits:
+    cpu: "8"
+    memory: "16Gi"
+
+# Persistent volume for the dump output.
+persistence:
+  size: 10Ti
+  # Set to a storage class available on the target cluster (`kubectl get sc`).
+  # Must support ReadWriteOnce and have 10 TiB+ of fast disk headroom.
+  storageClass: ""
+  accessMode: ReadWriteOnce
+
+# Where the PVC mounts inside the container, and where the dump writes to.
+# The script's --out-dir will land under this.
+dataPath: /data
+
+# nodeSelector/affinity. Left empty on purpose — set per-landscape if the
+# cluster has a dedicated nodepool for heavy I/O.
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Optional default env overrides shown in the pod. The dump itself is launched
+# manually via `kubectl exec`; see README for the full invocation.
+defaultWorkers: 12
+defaultChunkBytes: "5000000000"
+defaultPageSize: 2000
+defaultZstdLevel: 3
