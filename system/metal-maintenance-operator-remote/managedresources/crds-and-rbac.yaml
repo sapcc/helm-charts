@@ -1385,6 +1385,242 @@ kind: CustomResourceDefinition
 metadata:
   annotations:
     controller-gen.kubebuilder.io/version: v0.22.0
+  name: bmccertificates.baseboard.metal.ironcore.dev
+spec:
+  group: baseboard.metal.ironcore.dev
+  names:
+    kind: BMCCertificate
+    listKind: BMCCertificateList
+    plural: bmccertificates
+    shortNames:
+      - bmccert
+    singular: bmccertificate
+  scope: Cluster
+  versions:
+    - additionalPrinterColumns:
+        - jsonPath: .spec.bmcRef.name
+          name: BMCRef
+          type: string
+        - jsonPath: .spec.signerName
+          name: Signer
+          type: string
+        - jsonPath: .status.state
+          name: State
+          type: string
+        - jsonPath: .status.certificateExpiry
+          name: Expiry
+          type: date
+        - jsonPath: .metadata.creationTimestamp
+          name: Age
+          type: date
+      name: v1alpha1
+      schema:
+        openAPIV3Schema:
+          description: |-
+            BMCCertificate is the Schema for the bmccertificates API.
+            Only BMCs whose vendor implements bmc.CertificateManager (currently Fujitsu iRMC)
+            are supported; the controller moves to Failed for all other manufacturers.
+
+            Key-generation note: Fujitsu iRMC does not support BMC-side RSA key generation
+            via the standard Redfish CertificateService GenerateCSR action. The controller
+            therefore generates the key pair locally and stores the private key temporarily in
+            a Kubernetes Secret (see status.privateKeySecretName). The Secret is deleted once
+            the certificate is successfully installed. This is an explicit exception to the
+            usual expectation that private keys are generated and stored on the BMC hardware.
+          properties:
+            apiVersion:
+              description: |-
+                APIVersion defines the versioned schema of this representation of an object.
+                Servers should convert recognized schemas to the latest internal value, and
+                may reject unrecognized values.
+                More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#resources
+              type: string
+            kind:
+              description: |-
+                Kind is a string value representing the REST resource this object represents.
+                Servers may infer this from the endpoint the client submits requests to.
+                Cannot be updated.
+                In CamelCase.
+                More info: https://git.k8s.io/community/contributors/devel/sig-architecture/api-conventions.md#types-kinds
+              type: string
+            metadata:
+              type: object
+            spec:
+              description: BMCCertificateSpec defines the desired state of BMCCertificate.
+              properties:
+                autoApprove:
+                  description: |-
+                    AutoApprove controls whether the operator auto-approves its own CSR.
+                    When nil or unset, defaults to false (external approver required).
+                    Set to true only in isolated, trusted environments.
+                  type: boolean
+                bmcRef:
+                  description: BMCRef is a reference to the BMC object whose TLS certificate should be managed.
+                  properties:
+                    name:
+                      default: ""
+                      description: |-
+                        Name of the referent.
+                        This field is effectively required, but due to backwards compatibility is
+                        allowed to be empty. Instances of this type with an empty value here are
+                        almost certainly wrong.
+                        More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                      type: string
+                  type: object
+                  x-kubernetes-map-type: atomic
+                  x-kubernetes-validations:
+                    - message: bmcRef is immutable
+                      rule: self == oldSelf
+                commonName:
+                  description: CommonName is the CN to use in the CSR. Defaults to the BMC's hostname when unset.
+                  type: string
+                csrSubject:
+                  description: CSRSubject holds optional X.509 subject fields for the CSR (O, OU, C, ST, L).
+                  properties:
+                    city:
+                      description: City is the L (locality) field (e.g. "Walldorf").
+                      type: string
+                    country:
+                      description: Country is the two-letter ISO 3166-1 C field (e.g. "DE").
+                      type: string
+                    organization:
+                      description: Organization is the O field (e.g. "Example Corp").
+                      type: string
+                    organizationalUnit:
+                      description: OrganizationalUnit is the OU field.
+                      type: string
+                    state:
+                      description: State is the ST field (e.g. "Baden-Württemberg").
+                      type: string
+                  type: object
+                dnsNames:
+                  description: DNSNames is the list of DNS Subject Alternative Names to include in the CSR.
+                  items:
+                    type: string
+                  type: array
+                ipAddresses:
+                  description: IPAddresses is a list of IP address SANs to include in the CSR.
+                  items:
+                    type: string
+                  type: array
+                renewalWindow:
+                  default: 720h
+                  description: RenewalWindow is how far before expiry to begin renewal. Defaults to 30 days.
+                  type: string
+                signerName:
+                  description: |-
+                    SignerName is the signer to request when creating the CertificateSigningRequest.
+                    Use a cert-manager signer such as "clusterissuers.cert-manager.io/my-issuer",
+                    or the custom BMC signer "metal.ironcore.dev/bmc-https".
+                    Do not use "kubernetes.io/kubelet-serving" — that signer only validates
+                    kubelet serving certificates and will reject BMC CSRs.
+                  type: string
+              required:
+                - bmcRef
+                - signerName
+              type: object
+            status:
+              description: BMCCertificateStatus defines the observed state of BMCCertificate.
+              properties:
+                certificateExpiry:
+                  description: CertificateExpiry is when the installed certificate expires.
+                  format: date-time
+                  type: string
+                certificateSigningRequestName:
+                  description: |-
+                    CertificateSigningRequestName is the name of the Kubernetes CSR object created
+                    during the most recent issuance attempt.
+                  type: string
+                conditions:
+                  description: Conditions holds the latest available observations.
+                  items:
+                    description: Condition contains details for one aspect of the current state of this API Resource.
+                    properties:
+                      lastTransitionTime:
+                        description: |-
+                          lastTransitionTime is the last time the condition transitioned from one status to another.
+                          This should be when the underlying condition changed.  If that is not known, then using the time when the API field changed is acceptable.
+                        format: date-time
+                        type: string
+                      message:
+                        description: |-
+                          message is a human readable message indicating details about the transition.
+                          This may be an empty string.
+                        maxLength: 32768
+                        type: string
+                      observedGeneration:
+                        description: |-
+                          observedGeneration represents the .metadata.generation that the condition was set based upon.
+                          For instance, if .metadata.generation is currently 12, but the .status.conditions[x].observedGeneration is 9, the condition is out of date
+                          with respect to the current state of the instance.
+                        format: int64
+                        minimum: 0
+                        type: integer
+                      reason:
+                        description: |-
+                          reason contains a programmatic identifier indicating the reason for the condition's last transition.
+                          Producers of specific condition types may define expected values and meanings for this field,
+                          and whether the values are considered a guaranteed API.
+                          The value should be a CamelCase string.
+                          This field may not be empty.
+                        maxLength: 1024
+                        minLength: 1
+                        pattern: ^[A-Za-z]([A-Za-z0-9_,:]*[A-Za-z0-9_])?$
+                        type: string
+                      status:
+                        description: status of the condition, one of True, False, Unknown.
+                        enum:
+                          - "True"
+                          - "False"
+                          - Unknown
+                        type: string
+                      type:
+                        description: type of condition in CamelCase or in foo.example.com/CamelCase.
+                        maxLength: 316
+                        pattern: ^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])$
+                        type: string
+                    required:
+                      - lastTransitionTime
+                      - message
+                      - reason
+                      - status
+                      - type
+                    type: object
+                  type: array
+                failedAt:
+                  description: |-
+                    FailedAt records when the resource last entered Failed state.
+                    The controller uses this to enforce a minimum retry interval.
+                  format: date-time
+                  type: string
+                observedGeneration:
+                  description: |-
+                    ObservedGeneration is the generation of the spec that was last successfully issued.
+                    It is set when the resource enters Issued state and cleared on reissuance.
+                  format: int64
+                  type: integer
+                privateKeySecretName:
+                  description: |-
+                    PrivateKeySecretName is the name of the Secret (in the manager namespace) that holds
+                    the PEM-encoded private key generated during CSR creation for vendors that generate the
+                    key locally (e.g. Fujitsu iRMC). The secret is deleted once the certificate is installed.
+                  type: string
+                state:
+                  default: Pending
+                  description: State is the current lifecycle phase.
+                  type: string
+              type: object
+          type: object
+      served: true
+      storage: true
+      subresources:
+        status: {}
+---
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  annotations:
+    controller-gen.kubebuilder.io/version: v0.22.0
   name: bmcsettings.baseboard.metal.ironcore.dev
 spec:
   group: baseboard.metal.ironcore.dev
@@ -5046,7 +5282,7 @@ metadata:
   labels:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: metal-maintenance-operator
-    helm.sh/chart: metal-maintenance-operator-0.1.1-20261204091307-e0811c6
+    helm.sh/chart: metal-maintenance-operator-0.1.1-20261211102246-ff949d8
     app.kubernetes.io/instance: metal-maintenance-operator
   name: metal-maintenance-operator-controller-manager
   namespace: kube-system
@@ -5081,6 +5317,7 @@ rules:
   - apiGroups:
       - baseboard.metal.ironcore.dev
     resources:
+      - bmccertificates
       - bmcsettings
       - bmcsettingssets
       - bmcuserrotations
@@ -5099,6 +5336,7 @@ rules:
   - apiGroups:
       - baseboard.metal.ironcore.dev
     resources:
+      - bmccertificates/finalizers
       - bmcsettings/finalizers
       - bmcsettingssets/finalizers
       - bmcusers/finalizers
@@ -5110,6 +5348,7 @@ rules:
   - apiGroups:
       - baseboard.metal.ironcore.dev
     resources:
+      - bmccertificates/status
       - bmcsettings/status
       - bmcsettingssets/status
       - bmcuserrotations/status
@@ -5133,6 +5372,33 @@ rules:
       - patch
       - update
       - watch
+  - apiGroups:
+      - certificates.k8s.io
+    resources:
+      - certificatesigningrequests
+    verbs:
+      - create
+      - delete
+      - get
+      - list
+      - patch
+      - update
+      - watch
+  - apiGroups:
+      - certificates.k8s.io
+    resources:
+      - certificatesigningrequests/approval
+      - certificatesigningrequests/status
+    verbs:
+      - update
+  - apiGroups:
+      - certificates.k8s.io
+    resourceNames:
+      - metal.ironcore.dev/bmc-https
+    resources:
+      - signers
+    verbs:
+      - approve
   - apiGroups:
       - discovery.metal.ironcore.dev
     resources:
@@ -5317,7 +5583,7 @@ metadata:
   labels:
     app.kubernetes.io/managed-by: Helm
     app.kubernetes.io/name: metal-maintenance-operator
-    helm.sh/chart: metal-maintenance-operator-0.1.1-20261204091307-e0811c6
+    helm.sh/chart: metal-maintenance-operator-0.1.1-20261211102246-ff949d8
     app.kubernetes.io/instance: metal-maintenance-operator
   name: metal-maintenance-operator-manager-rolebinding
 roleRef:
