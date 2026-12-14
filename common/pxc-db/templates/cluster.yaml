@@ -194,7 +194,7 @@ spec:
 {{- if .Values.custom_users }}
   users:
   {{- range $key, $values := .Values.users }}
-    {{- if $values.password }}
+    {{- if and $values.password (not (and (hasKey $values "enabled") (eq (typeOf $values.enabled) "bool") (eq $values.enabled false))) }}
     - name: {{ $values.name }}
       hosts: []
       passwordSecretRef:
