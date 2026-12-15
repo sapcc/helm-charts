@@ -519,6 +519,54 @@ tls:
     interval: 60s
     scrapeTimeout: 55s
 
+# HSM config key provisioning (foundation-issues#1203, TPM-based envelope
+# encryption). The multi-tenant Utimaco plugin encrypts the CU-PIN at rest with
+# an AES-256 "HSM config key". That key must NOT sit in a Secret as plaintext:
+# it is RSA-OAEP-wrapped under a central wrapping key K and unwrapped inside a
+# TPM at pod start by an init container, which writes it to a tmpfs shared with
+# the API container. Barbican then reads it from hsmConfigKey.mountPath via its
+# config_key_path setting (default /mnt/secrets/hsm-config-key).
+#
+# The target region has NO real TPM on workload nodes, so swtpm (a software TPM
+# emulator) stands in, running as a sidecar. The SRK is kept stable across
+# restarts by always restoring the SAME captured, encrypted swtpm state (see
+# tpm-poc spike/swtpm-go). swtpm is an EMULATOR, not an HSM — this is the PoC/
+# no-hardware path; real nodes would drop the sidecar and use /dev/tpmrm0.
+#
+# Mirrors the TLS pattern: encrypt -> Secret -> init container -> /mnt/secrets
+# tmpfs, fail-closed. Disabled by default; operator opts in explicitly.
+hsmConfigKey:
+  enabled: false
+  # Path in the shared tmpfs where the init container writes the key and where
+  # Barbican reads it (must match barbican.conf config_key_path).
+  mountPath: /mnt/secrets/hsm-config-key
+  # The Go init container: imports the per-node duplicate of K into the TPM and
+  # RSA-OAEP-decrypts the HSM config key inside it. Writes base64 (Barbican's
+  # load_config_key expects base64 decoding to exactly 32 bytes).
+  initContainer:
+    image: keppel.eu-de-2.cloud.sap/ccloud/tpm-init
+    imageTag: ""   # REQUIRED when enabled; pin to a digest
+  # The swtpm sidecar: restores the captured encrypted state and serves a
+  # software TPM on 127.0.0.1 for the init container. Omit/disable once real TPM
+  # hardware (/dev/tpmrm0) is available.
+  swtpm:
+    enabled: true
+    image: keppel.eu-de-2.cloud.sap/ccloud/swtpm-sidecar
+    imageTag: ""   # REQUIRED when swtpm.enabled; pin to a digest
+    commandPort: 2321   # control port is commandPort + 1
+  # Secrets the operator must provide (NOT templated by this chart — they hold
+  # key material). See the chart README for how to produce them.
+  secrets:
+    # Per-node enrolled blobs + the wrapped HSM config key (env vars consumed by
+    # the init container): TPM_DUP_BLOB, TPM_ENCSECRET_BLOB, TPM_PUBKEY_BLOB,
+    # HSM_CONFIG_KEY_WRAPPED.
+    enrolledName: barbican-hsm-config-key-enrolled
+    # The captured, encrypted swtpm state (tar) — restored by the sidecar.
+    swtpmStateName: barbican-swtpm-state
+    # The swtpm --key (32-byte hex) that decrypts the state. SEPARATE Secret with
+    # its own RBAC: whoever holds both state and key can reconstruct the TPM.
+    swtpmStateKeyName: barbican-swtpm-state-key
+
 # sapcc/openstack-rate-limit-middleware
 sapcc_rate_limit:
   enabled: true
