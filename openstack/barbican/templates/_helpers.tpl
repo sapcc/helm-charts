@@ -49,6 +49,16 @@ We truncate at 63 chars because some Kubernetes name fields are limited to this 
 {{- if or (eq .Values.tls.state "transition") (eq .Values.tls.state "enabled") -}}true{{- end -}}
 {{- end -}}
 
+{{/*
+True when the shared /mnt/secrets tmpfs (the tls-secrets emptyDir) must exist:
+either TLS is serving (tls-init writes the TLS key there) or the HSM config key
+flow is enabled (hsm-config-key-init writes the key there). Both features share
+the one volume + its fsGroup 65532.
+*/}}
+{{- define "barbican.secretsVolume.needed" -}}
+{{- if or (include "barbican.tls.serving" .) .Values.hsmConfigKey.enabled -}}true{{- end -}}
+{{- end -}}
+
 {{- define "barbican.tls.ingressActive" -}}
 {{- if or (eq .Values.tls.state "disabled") (eq .Values.tls.state "transition") -}}true{{- end -}}
 {{- end -}}

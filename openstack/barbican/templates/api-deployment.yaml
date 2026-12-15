@@ -62,12 +62,12 @@ spec:
         {{- end }}
         {{- include "utils.linkerd.pod_and_service_annotation" . | indent 8 }}
     spec:
-      {{- if (include "barbican.tls.serving" .) }}
+      {{- if (include "barbican.secretsVolume.needed" .) }}
       securityContext:
-        # distroless "nonroot" gid of the tls-lifecycle-manager image; lets the
-        # non-root tls-init container read the 0440 tls-input Secret while keeping
-        # the key group-restricted (not world-readable) per the BSI least-privilege
-        # requirement (Sicherheitsarchitektur 4.1: non-root, restriktive Berechtigungen).
+        # distroless "nonroot" gid of the tls-lifecycle-manager / tpm-init images;
+        # lets the non-root init containers write the shared /mnt/secrets tmpfs
+        # while keeping it group-restricted (not world-readable) per the BSI
+        # least-privilege requirement (Sicherheitsarchitektur 4.1).
         fsGroup: 65532
       {{- end }}
       {{- if .Values.rbac.enabled }}
@@ -99,6 +99,71 @@ spec:
             readOnly: true
           - name: tls-secrets
             mountPath: /mnt/secrets
+      {{- end }}
+      {{- if .Values.hsmConfigKey.enabled }}
+      {{- if .Values.hsmConfigKey.swtpm.enabled }}
+      # swtpm software-TPM, run as a NATIVE sidecar (restartPolicy: Always) so it
+      # starts and stays up while the later tpm-init init container runs. It
+      # restores the captured, encrypted swtpm state (same state => same SRK) and
+      # serves the TPM on 127.0.0.1 within the pod. Drop this once real TPM
+      # hardware (/dev/tpmrm0) is available. See foundation-issues#1203.
+      - name: swtpm
+        image: {{ .Values.hsmConfigKey.swtpm.image }}:{{ required "hsmConfigKey.swtpm.imageTag is required when swtpm.enabled" .Values.hsmConfigKey.swtpm.imageTag }}
+        imagePullPolicy: IfNotPresent
+        restartPolicy: Always
+        env:
+          - name: TPM_PORT
+            value: {{ .Values.hsmConfigKey.swtpm.commandPort | quote }}
+          - name: STATE_TAR
+            value: /state-in/state.tar
+          - name: STATE_KEY
+            value: /state-in/statekey.hex
+          - name: STATE_DIR
+            value: /work/swtpm-state
+        volumeMounts:
+          - name: swtpm-state-in
+            mountPath: /state-in
+            readOnly: true
+          - name: swtpm-work
+            mountPath: /work
+      {{- end }}
+      # tpm-init: import the per-node duplicate of K into the TPM and
+      # RSA-OAEP-decrypt the HSM config key inside it, writing base64 to the
+      # shared /mnt/secrets tmpfs (Barbican reads it via config_key_path).
+      # Fails closed (exit 1) on any error — never writes a plaintext fallback.
+      - name: hsm-config-key-init
+        image: {{ .Values.hsmConfigKey.initContainer.image }}:{{ required "hsmConfigKey.initContainer.imageTag is required when hsmConfigKey.enabled" .Values.hsmConfigKey.initContainer.imageTag }}
+        imagePullPolicy: IfNotPresent
+        env:
+          - name: HSM_CONFIG_KEY_OUT
+            value: {{ .Values.hsmConfigKey.mountPath | quote }}
+          {{- if .Values.hsmConfigKey.swtpm.enabled }}
+          - name: TPM_TCP
+            value: "127.0.0.1:{{ .Values.hsmConfigKey.swtpm.commandPort }}"
+          {{- end }}
+          - name: TPM_DUP_BLOB
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.hsmConfigKey.secrets.enrolledName }}
+                key: tpm-dup-blob
+          - name: TPM_ENCSECRET_BLOB
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.hsmConfigKey.secrets.enrolledName }}
+                key: tpm-encsecret-blob
+          - name: TPM_PUBKEY_BLOB
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.hsmConfigKey.secrets.enrolledName }}
+                key: tpm-pubkey-blob
+          - name: HSM_CONFIG_KEY_WRAPPED
+            valueFrom:
+              secretKeyRef:
+                name: {{ .Values.hsmConfigKey.secrets.enrolledName }}
+                key: hsm-config-key-wrapped
+        volumeMounts:
+          - name: tls-secrets
+            mountPath: {{ dir .Values.hsmConfigKey.mountPath }}
       {{- end }}
       containers:
         - name: barbican-api
@@ -183,10 +248,12 @@ spec:
               mountPath: /etc/barbican/logging.ini
               subPath: logging.ini
               readOnly: true
-            {{- if (include "barbican.tls.serving" .) }}
+            {{- if (include "barbican.secretsVolume.needed" .) }}
             - name: tls-secrets
               mountPath: /mnt/secrets
               readOnly: true
+            {{- end }}
+            {{- if (include "barbican.tls.serving" .) }}
             - name: barbican-etc
               mountPath: /etc/apache2/conf-enabled/00-ssl-load.conf
               subPath: ssl-load.conf
@@ -431,8 +498,36 @@ spec:
           secret:
             secretName: {{ .Values.tls.secretName | default "barbican-tls" }}
             defaultMode: 0440
+        {{- end }}
+        {{- if (include "barbican.secretsVolume.needed" .) }}
+        # Shared /mnt/secrets tmpfs: tls-init and/or hsm-config-key-init write
+        # here; the API container reads it. One volume for both features.
         - name: tls-secrets
           emptyDir:
             medium: Memory
             sizeLimit: 1Mi
+        {{- end }}
+        {{- if .Values.hsmConfigKey.enabled }}
+        {{- if .Values.hsmConfigKey.swtpm.enabled }}
+        # swtpm sidecar: captured encrypted state (restored at start) + the
+        # separate state-decryption key, plus a scratch tmpfs for the live state.
+        - name: swtpm-state-in
+          projected:
+            defaultMode: 0440
+            sources:
+              - secret:
+                  name: {{ .Values.hsmConfigKey.secrets.swtpmStateName }}
+                  items:
+                    - key: state.tar
+                      path: state.tar
+              - secret:
+                  name: {{ .Values.hsmConfigKey.secrets.swtpmStateKeyName }}
+                  items:
+                    - key: statekey.hex
+                      path: statekey.hex
+        - name: swtpm-work
+          emptyDir:
+            medium: Memory
+            sizeLimit: 4Mi
+        {{- end }}
         {{- end }}
