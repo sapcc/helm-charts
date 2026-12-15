@@ -35,7 +35,7 @@ pod:
           maxUnavailable: 0
           maxSurge: 1
 
-api_port_internal: '9311'
+api_port_internal: "9311"
 debug: "True"
 use_json: false
 
@@ -59,8 +59,8 @@ api:
 
 statsd:
   port: 9102
-  image: 'shared-app-images/statsd-exporter'
-  imageTag: '0.31.0-latest'
+  image: "shared-app-images/statsd-exporter"
+  imageTag: "0.31.0-latest"
   resources:
     enabled: true
     limits:
@@ -73,8 +73,8 @@ statsd:
 apacheMetrics:
   enabled: true
   port: 9117
-  image: 'apache-exporter'
-  imageTag: 'latest'
+  image: "apache-exporter"
+  imageTag: "latest"
   resources:
     requests:
       memory: 32Mi
@@ -89,7 +89,7 @@ postgresql:
   enabled: false
 
 proxysql:
-  mode: ""  # Cannot use unix_socket, as migration-job is a helm-hook which runs prior to the configmap creation/update
+  mode: "" # Cannot use unix_socket, as migration-job is a helm-hook which runs prior to the configmap creation/update
   native_sidecar: true
 
 mariadb:
@@ -99,12 +99,12 @@ mariadb:
   ccroot_user:
     enabled: true
   databases:
-  - barbican
+    - barbican
   users:
     barbican:
       name: barbican
       grants:
-      - "ALL PRIVILEGES on barbican.*"
+        - "ALL PRIVILEGES on barbican.*"
   persistence_claim:
     name: db-barbican-pvclaim
   backup_v2:
@@ -148,9 +148,9 @@ mysql_metrics:
   customMetrics:
     - help: Barbican container count by type
       labels:
-      - "status"
-      - "project_id"
-      - "type"
+        - "status"
+        - "project_id"
+        - "type"
       name: openstack_barbican_containers_count_gauge
       query: |
         SELECT
@@ -167,13 +167,13 @@ mysql_metrics:
           containers.status,
           projects.external_id;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
     - help: Barbican secret count by type
       labels:
-      - "status"
-      - "project_id"
-      - "secret_type"
+        - "status"
+        - "project_id"
+        - "secret_type"
       name: openstack_barbican_secrets_count_gauge
       query: |
         SELECT
@@ -190,13 +190,13 @@ mysql_metrics:
           projects.external_id,
           secrets.secret_type;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
     - help: Barbican secret count in HSM Backend
       labels:
-      - "status"
-      - "project_id"
-      - "secret_type"
+        - "status"
+        - "project_id"
+        - "secret_type"
       name: openstack_barbican_hsm_secrets_count_gauge
       query: |
         SELECT
@@ -218,13 +218,13 @@ mysql_metrics:
           projects.external_id,
           secrets.secret_type;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
     - help: Barbican certificate count by expiration bucket
       labels:
-      - "status"
-      - "project_id"
-      - "expiration_bucket"
+        - "status"
+        - "project_id"
+        - "expiration_bucket"
       name: openstack_barbican_certificate_count_gauge
       query: |
         SELECT
@@ -253,13 +253,13 @@ mysql_metrics:
           projects.external_id,
           expiration_bucket;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
     - help: Barbican opaque certificate count by expiration bucket
       labels:
-      - "status"
-      - "project_id"
-      - "expiration_bucket"
+        - "status"
+        - "project_id"
+        - "expiration_bucket"
       name: openstack_barbican_opaque_certificate_count_gauge
       query: |
         SELECT
@@ -288,13 +288,13 @@ mysql_metrics:
           projects.external_id,
           expiration_bucket;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
     - help: Barbican orders count by status and type
       labels:
-      - "status"
-      - "order_type"
-      - "project_id"
+        - "status"
+        - "order_type"
+        - "project_id"
       name: openstack_barbican_orders_count_gauge
       query: |
         SELECT status, order_type, project_id, count_gauge
@@ -323,16 +323,15 @@ mysql_metrics:
           )
         ) x;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
-
-# HSM related metrics
-# How many secrets are stored in HSM per crypto plugin
+    # HSM related metrics
+    # How many secrets are stored in HSM per crypto plugin
 
     - help: Barbican HSM-backed secrets count by plugin and secret_type
       labels:
-      - "plugin_name"
-      - "secret_type"
+        - "plugin_name"
+        - "secret_type"
       name: openstack_barbican_hsm_secrets_by_plugin_type_count_gauge
       query: |
         SELECT
@@ -349,13 +348,13 @@ mysql_metrics:
           kek_data.plugin_name,
           secrets.secret_type;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
-# Which projects are using HSM the most / which plugin?
+    # Which projects are using HSM the most / which plugin?
     - help: Barbican HSM-backed secrets count by project and plugin
       labels:
-      - "project_id"
-      - "plugin_name"
+        - "project_id"
+        - "plugin_name"
       name: openstack_barbican_hsm_secrets_by_project_plugin_count_gauge
       query: |
         SELECT
@@ -374,12 +373,12 @@ mysql_metrics:
           projects.external_id,
           kek_data.plugin_name;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
-# How many KEKs exist per plugin
+    # How many KEKs exist per plugin
     - help: Barbican KEK count by plugin
       labels:
-      - "plugin_name"
+        - "plugin_name"
       name: openstack_barbican_kek_count_gauge
       query: |
         SELECT
@@ -389,12 +388,12 @@ mysql_metrics:
         GROUP BY
           kek_data.plugin_name;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
-  # Encrypted_data rows with missing secrets
+    # Encrypted_data rows with missing secrets
     - help: Barbican encrypted_data rows with missing secrets
       labels:
-      - "orphan_type"
+        - "orphan_type"
       name: openstack_barbican_encrypted_data_missing_secrets_count_gauge
       query: |
         SELECT
@@ -405,7 +404,7 @@ mysql_metrics:
           ON encrypted_data.secret_id = secrets.id
         WHERE secrets.id IS NULL;
       values:
-      - "count_gauge"
+        - "count_gauge"
 
 memcached:
   alerts:
@@ -545,15 +544,15 @@ hsmConfigKey:
   # load_config_key expects base64 decoding to exactly 32 bytes).
   initContainer:
     image: keppel.eu-de-2.cloud.sap/ccloud/tpm-init
-    imageTag: ""   # REQUIRED when enabled; pin to a digest
+    imageTag: "" # REQUIRED when enabled; pin to a digest
   # The swtpm sidecar: restores the captured encrypted state and serves a
   # software TPM on 127.0.0.1 for the init container. Omit/disable once real TPM
   # hardware (/dev/tpmrm0) is available.
   swtpm:
     enabled: true
     image: keppel.eu-de-2.cloud.sap/ccloud/swtpm-sidecar
-    imageTag: ""   # REQUIRED when swtpm.enabled; pin to a digest
-    commandPort: 2321   # control port is commandPort + 1
+    imageTag: "" # REQUIRED when swtpm.enabled; pin to a digest
+    commandPort: 2321 # control port is commandPort + 1
   # Secrets the operator must provide (NOT templated by this chart — they hold
   # key material). See the chart README for how to produce them.
   secrets:
