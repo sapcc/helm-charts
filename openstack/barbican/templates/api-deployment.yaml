@@ -101,45 +101,36 @@ spec:
             mountPath: /mnt/secrets
       {{- end }}
       {{- if .Values.hsmConfigKey.enabled }}
-      {{- if .Values.hsmConfigKey.swtpm.enabled }}
-      # swtpm software-TPM, run as a NATIVE sidecar (restartPolicy: Always) so it
-      # starts and stays up while the later tpm-init init container runs. It
-      # restores the captured, encrypted swtpm state (same state => same SRK) and
-      # serves the TPM on 127.0.0.1 within the pod. Drop this once real TPM
-      # hardware (/dev/tpmrm0) is available. See foundation-issues#1203.
-      - name: swtpm
-        image: {{ .Values.hsmConfigKey.swtpm.image }}:{{ required "hsmConfigKey.swtpm.imageTag is required when swtpm.enabled" .Values.hsmConfigKey.swtpm.imageTag }}
+      # One ordinary init container (not a native sidecar) so it works on any kubelet (foundation-issues#1203).
+      - name: hsm-config-key-init
+        image: {{ .Values.hsmConfigKey.image }}{{ if hasPrefix "sha256:" .Values.hsmConfigKey.imageTag }}@{{ else }}:{{ end }}{{ required "hsmConfigKey.imageTag is required when hsmConfigKey.enabled" .Values.hsmConfigKey.imageTag }}
         imagePullPolicy: IfNotPresent
-        restartPolicy: Always
+        securityContext:
+          runAsNonRoot: true
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
+          seccompProfile:
+            type: RuntimeDefault
+        {{- if .Values.hsmConfigKey.resources }}
+        resources: {{ toYaml .Values.hsmConfigKey.resources | nindent 10 }}
+        {{- end }}
         env:
+          - name: HSM_CONFIG_KEY_OUT
+            value: {{ .Values.hsmConfigKey.mountPath | quote }}
+          {{- if .Values.hsmConfigKey.swtpm.enabled }}
+          # swtpm runs inside this container on loopback; tpm-init dials it via TPM_TCP.
           - name: TPM_PORT
             value: {{ .Values.hsmConfigKey.swtpm.commandPort | quote }}
+          - name: TPM_TCP
+            value: "127.0.0.1:{{ .Values.hsmConfigKey.swtpm.commandPort }}"
           - name: STATE_TAR
             value: /state-in/state.tar
           - name: STATE_KEY
             value: /state-in/statekey.hex
           - name: STATE_DIR
             value: /work/swtpm-state
-        volumeMounts:
-          - name: swtpm-state-in
-            mountPath: /state-in
-            readOnly: true
-          - name: swtpm-work
-            mountPath: /work
-      {{- end }}
-      # tpm-init: import the per-node duplicate of K into the TPM and
-      # RSA-OAEP-decrypt the HSM config key inside it, writing base64 to the
-      # shared /mnt/secrets tmpfs (Barbican reads it via config_key_path).
-      # Fails closed (exit 1) on any error — never writes a plaintext fallback.
-      - name: hsm-config-key-init
-        image: {{ .Values.hsmConfigKey.initContainer.image }}:{{ required "hsmConfigKey.initContainer.imageTag is required when hsmConfigKey.enabled" .Values.hsmConfigKey.initContainer.imageTag }}
-        imagePullPolicy: IfNotPresent
-        env:
-          - name: HSM_CONFIG_KEY_OUT
-            value: {{ .Values.hsmConfigKey.mountPath | quote }}
-          {{- if .Values.hsmConfigKey.swtpm.enabled }}
-          - name: TPM_TCP
-            value: "127.0.0.1:{{ .Values.hsmConfigKey.swtpm.commandPort }}"
           {{- end }}
           - name: TPM_DUP_BLOB
             valueFrom:
@@ -164,6 +155,13 @@ spec:
         volumeMounts:
           - name: tls-secrets
             mountPath: {{ dir .Values.hsmConfigKey.mountPath }}
+          {{- if .Values.hsmConfigKey.swtpm.enabled }}
+          - name: swtpm-state-in
+            mountPath: /state-in
+            readOnly: true
+          - name: swtpm-work
+            mountPath: /work
+          {{- end }}
       {{- end }}
       containers:
         - name: barbican-api
@@ -500,8 +498,7 @@ spec:
             defaultMode: 0440
         {{- end }}
         {{- if (include "barbican.secretsVolume.needed" .) }}
-        # Shared /mnt/secrets tmpfs: tls-init and/or hsm-config-key-init write
-        # here; the API container reads it. One volume for both features.
+        # Shared tmpfs written by tls-init and/or hsm-config-key-init, read by the API container.
         - name: tls-secrets
           emptyDir:
             medium: Memory
@@ -509,8 +506,7 @@ spec:
         {{- end }}
         {{- if .Values.hsmConfigKey.enabled }}
         {{- if .Values.hsmConfigKey.swtpm.enabled }}
-        # swtpm sidecar: captured encrypted state (restored at start) + the
-        # separate state-decryption key, plus a scratch tmpfs for the live state.
+        # Encrypted swtpm state (restored at init) + decryption key; scratch work tmpfs.
         - name: swtpm-state-in
           projected:
             defaultMode: 0440
