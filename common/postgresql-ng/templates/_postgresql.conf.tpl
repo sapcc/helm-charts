@@ -10,6 +10,16 @@ shared_preload_libraries = '{{ include "postgresql-ng.shared-preload-libraries" 
 listen_addresses = '*'
 shared_buffers = 128MB
 dynamic_shared_memory_type = posix
+# created by the entrypoint; also used by the secrets-reloader sidecar (TLS)
+unix_socket_directories = '/var/run/postgresql'
+{{- if or .Values.tls.enabled .Values.global.postgresTLS.enabled }}
+ssl = on
+ssl_cert_file = '/var/run/postgresql-tls/tls.crt'
+ssl_key_file = '/var/run/postgresql-tls/tls.key'
+ssl_min_protocol_version = '{{ .Values.tls.minProtocolVersion }}'
+# Only effective for TLSv1.2 (1.3 suites are fixed and strong): AEAD + PFS only.
+ssl_ciphers = 'ECDHE+AESGCM:ECDHE+CHACHA20:!aNULL:!3DES:!MD5'
+{{- end }}
 max_wal_size = 1GB
 min_wal_size = 80MB
 log_timezone = 'Etc/UTC'

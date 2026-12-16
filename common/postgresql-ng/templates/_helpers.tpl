@@ -77,3 +77,27 @@ some space for the name suffixes on replicasets and pods.
 {{- if (hasKey .Values "sqlOnStartup") }}
 {{- fail "postgres-ng: .Values.sqlOnStartup was removed (please use .Values.databases[dbName].sqlOnStartup instead)" }}
 {{- end }}
+
+{{- define "postgresql-ng.tls.server.secretName" -}}
+{{- if .Values.tls.server.secretName -}}
+{{- .Values.tls.server.secretName -}}
+{{- else -}}
+{{- printf "%s-server-tls" (include "postgres.fullname" .) -}}
+{{- end -}}
+{{- end -}}
+
+{{- define "postgresql-ng.tls.validate" -}}
+{{- if or .Values.tls.enabled .Values.global.postgresTLS.enabled -}}
+  {{- /* cert source: existing tls.server.secretName, or cert-manager via issuerRef + dnsNames */ -}}
+  {{- if not .Values.tls.server.secretName -}}
+    {{- .Values.tls.server.certManager.issuerRef.name | required "postgresql-ng: tls.server.certManager.issuerRef.name is required (or provide tls.server.secretName)" -}}
+    {{- if empty .Values.tls.server.certManager.dnsNames -}}{{- fail "postgresql-ng: tls.server.certManager.dnsNames is required (clients verify the hostname against SANs)" -}}{{- end -}}
+  {{- end -}}
+  {{- if empty .Values.tls.hba.rules -}}{{- fail "postgresql-ng: tls.hba.rules is required when TLS is enabled (non-TLS access is rejected, rules are the only way in)" -}}{{- end -}}
+  {{- range $idx, $rule := .Values.tls.hba.rules -}}
+    {{- range $field := list "database" "user" "source" -}}
+      {{- if not (regexMatch "^[^[:space:]]+$" (index $rule $field | default "")) -}}{{- fail (printf "postgresql-ng: tls.hba.rules[%d].%s must be a single non-empty HBA field" $idx $field) -}}{{- end -}}
+    {{- end -}}
+  {{- end -}}
+{{- end -}}
+{{- end -}}
