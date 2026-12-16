@@ -42,6 +42,10 @@ spec:
   {{- if not (empty .Values.objectstore.gateway.rgwConfig) }}
     rgwConfig: {{ toYaml .Values.objectstore.gateway.rgwConfig | nindent 6 }}
   {{- end }}
+  {{- if and .Values.objectstore.keystone.enabled .Values.objectstore.keystone.barbican .Values.objectstore.keystone.barbican.enabled }}
+    rgwConfigFromSecret:
+      {{- include "cc-ceph.barbicanRgwConfigFromSecret" . | nindent 6 }}
+  {{- end }}
   {{- if not (empty .Values.objectstore.gateway.rgwCommandFlags) }}
     rgwCommandFlags: {{ toYaml .Values.objectstore.gateway.rgwCommandFlags | nindent 6 }}
   {{- end }}

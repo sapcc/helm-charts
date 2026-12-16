@@ -93,6 +93,10 @@ spec:
   {{- if not (empty $instance.gateway.rgwConfig) }}
     rgwConfig: {{ toYaml $instance.gateway.rgwConfig | nindent 6 }}
   {{- end }}
+  {{- if and $.Values.objectstore.keystone.enabled $.Values.objectstore.keystone.barbican $.Values.objectstore.keystone.barbican.enabled }}
+    rgwConfigFromSecret:
+      {{- include "cc-ceph.barbicanRgwConfigFromSecret" $ | nindent 6 }}
+  {{- end }}
   {{- if not (empty $instance.gateway.rgwCommandFlags) }}
     rgwCommandFlags: {{ toYaml $instance.gateway.rgwCommandFlags | nindent 6 }}
   {{- end }}
