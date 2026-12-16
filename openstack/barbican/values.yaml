@@ -580,16 +580,6 @@ hsm:
       memory: 500Mi
       cpu: 300m
 
-# Utimaco multitenant PKCS#11 crypto plugin values (rendered into
-# [multitenant_p11_crypto_plugin:utimaco_hsm] in secrets.conf).
-# Region values files populate these via vault+kvv2:/// references.
-utimaco_hsm:
-  # 32-byte AES-256 HSM config key, stored base64. Used by the plugin to
-  # decrypt per-project CU-PINs from project_token_configs rows. Chart
-  # mounts this value at /mnt/secrets/hsm-config-key (the plugin's
-  # config_key_path default). Required when hsm.utimaco_hsm.enabled=true.
-  config_key: ""
-
 utils:
   trust_bundle:
     enabled: true
@@ -624,3 +614,12 @@ restrictPodsExec:
   # Override per-cluster in the secrets repo if needed.
   breakGlassGroups:
     - system:masters
+
+hsm_config_key: ""
+
+# AZ → HSM-host resolution
+hsm_endpoint_map:
+  entries: []
+  # - vendor: utimaco
+  #   availability_zone: eu-de-1a
+  #   host: 10.0.0.1

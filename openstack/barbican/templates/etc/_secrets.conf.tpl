@@ -1,4 +1,5 @@
 [DEFAULT]
+config_key_path = /mnt/hsm-config-key
 
 [database]
 connection = {{ include "utils.db_url" . }}
@@ -47,5 +48,11 @@ mkek_length = 32
 hmac_label = {{ .Values.utimaco_hsm.hmac_label | include "resolve_secret" }}
 encryption_mechanism = {{ .Values.utimaco_hsm.encryption_mechanism }}
 pkek_cache_ttl = {{ .Values.utimaco_hsm.pkek_cache_ttl }}
-config_key_path = /mnt/hsm-config-key
+{{- end }}
+
+{{- if .Values.hsm_endpoint_map.entries -}}
+[hsm_endpoint_map]
+{{- range .Values.hsm_endpoint_map.entries }}
+entry = {"vendor": "{{ .vendor }}", "availability_zone": "{{ .availability_zone }}", "host": "{{ .host | include "resolve_secret" }}"}
+{{- end }}
 {{- end }}
