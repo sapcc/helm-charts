@@ -10,6 +10,8 @@ kind: Deployment
 apiVersion: apps/v1
 metadata:
   name: {{ $.Release.Name }}-pgmetrics-{{ $sanitizedDbName }}
+  annotations:
+    secret.reloader.stakater.com/reload: {{ $.Release.Name }}-pguser-metrics
 spec:
   replicas: 1
   revisionHistoryLimit: 3
@@ -40,7 +42,7 @@ spec:
         imagePullPolicy: IfNotPresent
         env:
         - name: DATA_SOURCE_URI
-          value: {{ $db_host }}:5432/{{ $dbName }}?sslmode=disable&application_name={{ $.Release.Name }}-pgmetrics-{{ $dbName }}
+          value: {{ $db_host }}:5432/{{ $dbName }}?application_name={{ $.Release.Name }}-pgmetrics-{{ $dbName }}{{ include "pgmetrics.postgresql-tls.dsn" $ }}
         - name: DATA_SOURCE_USER
           value: metrics
         - name: DATA_SOURCE_PASS

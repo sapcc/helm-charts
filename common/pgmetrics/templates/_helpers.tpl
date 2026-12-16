@@ -14,3 +14,10 @@ Usage: {{ include "pgmetrics.sanitizeName" "database_name" }}
 {{- define "pgmetrics.sanitizeName" -}}
 {{- regexReplaceAll "[^a-z0-9-]+" (lower .) "-" -}}
 {{- end -}}
+
+{{/* TLS part of the connection string (empty when TLS is off). */}}
+{{- define "pgmetrics.postgresql-tls.dsn" -}}
+{{- if .Values.global.postgresTLS.enabled -}}
+&sslmode={{ .Values.global.postgresTLS.sslmode }}
+{{- end -}}
+{{- end -}}
