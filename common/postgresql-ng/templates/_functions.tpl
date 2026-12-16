@@ -35,7 +35,7 @@
     "latest": "latest-20261214125635"
   },
   "alpine-psql": {
-    "latest": "latest-20261214125818"
+    "latest": "latest-20261216050922"
   }
 }
 {{/* -----END TAGS_JSON PAYLOAD----- */}}
