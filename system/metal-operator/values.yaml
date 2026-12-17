@@ -5,17 +5,6 @@ owner-info:
 global:
   region:
 
-remoteboard:
-  dell:
-    username: DEFINE_IN_REGION_VALUES
-    password: DEFINE_IN_REGION_VALUES
-  lenovo:
-    username: DEFINE_IN_REGION_VALUES
-    password: DEFINE_IN_REGION_VALUES
-  hpe:
-    username: DEFINE_IN_REGION_VALUES
-    password: DEFINE_IN_REGION_VALUES
-
 port: 10000
 
 metal-operator-core:
@@ -27,12 +16,10 @@ metal-operator-core:
     strategy:
       type: Recreate
     args:
-      - --leader-elect
-      - --mac-prefixes-file=/etc/macdb/macdb.yaml
-      - --probe-image=keppel.global.cloud.sap/ccloud-ghcr-io-mirror/ironcore-dev/metalprobe:latest
-      - --probe-os-image=ghcr.io/ironcore-dev/os-images/gardenlinux:1443.3
-      - --insecure=false
-      - --registry-url=http://[2a10:afc0:e013:d002::]:30010
+      - --manager-namespace=metal-servers
+      - --protocol=https
+      - --skip-cert-validation=true
+      - --enforce-power-off
     securityContext:
       allowPrivilegeEscalation: false
       capabilities:

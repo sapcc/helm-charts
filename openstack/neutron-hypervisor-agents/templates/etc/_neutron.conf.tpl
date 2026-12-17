@@ -25,7 +25,7 @@ periodic_fuzzy_delay = 10
 {{- template "utils.snippets.debug.eventlet_backdoor_ini" "neutron" }}
 
 [nova]
-auth_url = https://identity-3.{{.Values.global.region}}.{{.Values.global.tld}}/v3
+auth_url = {{ include "keystone_api_url_public" . }}
 # DEPRECATED: auth_plugin
 auth_plugin = v3password
 auth_type = v3password
@@ -33,7 +33,7 @@ region_name = {{.Values.global.region}}
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
-insecure = True
+insecure = False
 endpoint_type = internal
 
 [oslo_concurrency]
@@ -57,13 +57,14 @@ root_helper = neutron-rootwrap /etc/neutron/rootwrap.conf
 auth_plugin = v3password
 auth_version = v3
 auth_interface = internal
-www_authenticate_uri = https://identity-3.{{.Values.global.region}}.{{.Values.global.tld}}/v3
+auth_url = {{ include "keystone_api_url_public" . }}
+www_authenticate_uri = {{ include "keystone_api_url_public" . }}
 user_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 project_name = {{.Values.global.keystone_service_project | default "service"}}
 project_domain_name = {{.Values.global.keystone_service_domain | default "Default"}}
 region_name = {{.Values.global.region}}
 service_token_roles_required = True
-insecure = True
+insecure = False
 token_cache_time = 600
 memcache_use_advanced_pool = True
 include_service_catalog = true

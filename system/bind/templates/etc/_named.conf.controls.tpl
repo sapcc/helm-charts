@@ -1,6 +1,10 @@
 {{- if .Values.rndc }}
 controls {
-  inet * allow { {{ .Values.rndc_allow }} } keys { {{ range $rndc := .Values.rndc }} {{ $rndc.keyname }}; {{ end }} };
+  inet * allow { {{ .Values.rndc_allow }} } keys {
+  {{- range $rndc := .Values.rndc }}
+    {{ $rndc.keyname }};
+  {{- end }}
+  };
 };
 {{- else }}
 controls {

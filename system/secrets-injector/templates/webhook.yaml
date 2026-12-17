@@ -2,12 +2,14 @@ apiVersion: admissionregistration.k8s.io/v1
 kind: MutatingWebhookConfiguration
 metadata:
   name: "secrets-injector.cloud.sap"
+  {{- if not .Values.webhook.certController.enabled }}
   annotations:
     cert-manager.io/inject-ca-from: {{ .Release.Namespace }}/secrets-injector
-    {{- if .Values.webhook.labels }}
+  {{- end }}
+  {{- if .Values.webhook.labels }}
   labels:
     {{- toYaml .Values.webhook.labels | nindent 4 }}
-    {{- end }}
+  {{- end }}
 webhooks:
 - name: "secrets-injector.cloud.sap"
   failurePolicy: {{ .Values.webhook.failurePolicy }}
@@ -26,8 +28,13 @@ webhooks:
   admissionReviewVersions: ["v1"]
   sideEffects: None
   timeoutSeconds: {{ .Values.webhook.timeoutSeconds }}
+  {{- if or .Values.webhook.certController.enabled .Values.webhook.matchConditions }}
+  matchConditions:
+  {{- if .Values.webhook.certController.enabled }}
+  - name: 'exclude-webhook-cert-secret'
+    expression: '!(object.metadata.name == "{{ .Values.webhook.certSecretName }}" && object.metadata.namespace == "{{ .Release.Namespace }}")'
+  {{- end }}
   {{- if .Values.webhook.matchConditions }}
-  matchConditions: # webhook is called, when all conditions are true
   - name: 'exclude-opt-out-secrets'
     expression: 'object.metadata.?annotations["cloud.sap/inject-secrets"].orValue("") != "false"'
   - name: 'exclude-owner-cert-manager'
@@ -36,6 +43,7 @@ webhooks:
     expression: 'object.type != "bootstrap.kubernetes.io/token"'
   {{- if .Values.webhook.extraConditions }}
   {{- toYaml .Values.webhook.extraConditions | nindent 2 }}
+  {{- end }}
   {{- end }}
   {{- end }}
   {{- if .Values.webhook.namespaceSelector }}

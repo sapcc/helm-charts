@@ -303,6 +303,13 @@ Custom DB URL for the global services using percona_cluster
 {{ $protocol }}://{{ $host }}:{{ $port }}/v3
 {{- end }}
 
+{{ define "keystone_api_url_public" -}}
+{{- $protocol := .Values.utils.keystone_api.public.protocol | required ".Values.utils.keystone_api.public.protocol is required" -}}
+{{- $host := include "keystone_api_endpoint_host_public" . -}}
+{{- $port := .Values.utils.keystone_api.public.port | required ".Values.utils.keystone_api.public.port is required" -}}
+{{ $protocol }}://{{ $host }}:{{ $port }}/v3
+{{- end }}
+
 {{define "glance_db_host"}}glance-mariadb.{{ include "svc_fqdn" . }}{{end}}
 {{define "glance_api_endpoint_host_admin"}}glance.{{ include "svc_fqdn" . }}{{end}}
 {{define "glance_api_endpoint_host_internal"}}glance.{{ include "svc_fqdn" . }}{{end}}

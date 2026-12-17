@@ -180,7 +180,7 @@ build-baremetal-operator:
 
 build-metal-operator:
 	@helm dep up metal-operator
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-operator/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' metal-operator/Chart.yaml
 
 build-metal-operator-remote:
 	@helm dep up metal-operator-remote
@@ -246,13 +246,13 @@ build-metal-operator-remote:
 	@if [ "$(DEV)" = "1" ]; then \
 		SHA=$$(git rev-parse --short HEAD) yq -i '.version = "0.0.0-" + strenv(SHA)' metal-operator-remote/Chart.yaml; \
 	else \
-		yq -i '.version = (.version | split(".") | .[2] = (.[2] | split("-") | .[0] | tonumber + 1 | tostring) | join("."))' metal-operator-remote/Chart.yaml; \
+		yq -i '.version = (.version | split(".") | .[2] = (.[2] | split("-") | .[0] | tonumber + 1 ) | join("."))' metal-operator-remote/Chart.yaml; \
 	fi
 
 
 build-metaldhcp:
 	@helm dep up metaldhcp
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metaldhcp/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' metaldhcp/Chart.yaml
 
 build-metaldhcp-remote:
 	@helm dep up metaldhcp-remote
@@ -266,11 +266,11 @@ build-metaldhcp-remote:
 		yq eval 'select(.kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
 		yq eval 'del(.metadata.labels)' - \
 		> metaldhcp-remote/managedresources/rbac.yaml
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metaldhcp-remote/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' metaldhcp-remote/Chart.yaml
 
 build-boot-operator:
 	@helm dep up boot-operator
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' boot-operator/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' boot-operator/Chart.yaml
 
 build-boot-operator-remote:
 	@helm dep up boot-operator-remote
@@ -281,11 +281,11 @@ build-boot-operator-remote:
 		yq eval 'select(.kind != "Service" and .kind != "ValidatingWebhookConfiguration")' - | \
 		yq eval '(select(.kind == "CustomResourceDefinition") | .metadata.labels."clusterctl.cluster.x-k8s.io") = ""' - >\
 		boot-operator-remote/managedresources/crds-and-rbac.yaml
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' boot-operator-remote/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' boot-operator-remote/Chart.yaml
 
 build-metal-maintenance-operator:
 	@helm dep up metal-maintenance-operator
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-maintenance-operator/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' metal-maintenance-operator/Chart.yaml
 
 build-metal-maintenance-operator-remote:
 	@helm dep up metal-maintenance-operator-remote
@@ -300,7 +300,7 @@ build-metal-maintenance-operator-remote:
 	@if [ "$(DEV)" = "1" ]; then \
 		SHA=$$(git rev-parse --short HEAD) yq -i '.version = "0.0.0-" + strenv(SHA)' metal-maintenance-operator-remote/Chart.yaml; \
 	else \
-		yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-maintenance-operator-remote/Chart.yaml; \
+		yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' metal-maintenance-operator-remote/Chart.yaml; \
 	fi
 
 build-metal-telemetry-operator:
@@ -325,32 +325,26 @@ build-metal-telemetry-operator-remote:
 
 build-metal-onboarding-operator:
 	@helm dep up metal-onboarding-operator
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-onboarding-operator/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' metal-onboarding-operator/Chart.yaml
 
 build-metal-onboarding-operator-remote:
 	@helm dep up metal-onboarding-operator-remote
 	@helm template metal-onboarding-operator \
 		metal-onboarding-operator-remote/charts/metal-onboarding-operator*.tgz \
-		--set clusterName=dummy \
-		--include-crds | \
-		yq eval 'select(.kind == "CustomResourceDefinition")' - \
-		> metal-onboarding-operator-remote/managedresources/crds.yaml
-	@helm template metal-onboarding-operator \
-		metal-onboarding-operator-remote/charts/metal-onboarding-operator*.tgz \
-		--set clusterName=dummy \
-		-n kube-system | \
-		yq eval 'select(.kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
+		-n kube-system \
+		-f metal-onboarding-operator-remote/values-managed-resources.yaml | \
+		yq eval 'select(.kind == "CustomResourceDefinition" or .kind == "ServiceAccount" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding")' - | \
 		yq eval 'del(.metadata.labels)' - \
-		> metal-onboarding-operator-remote/managedresources/rbac.yaml
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' metal-onboarding-operator-remote/Chart.yaml
+		> metal-onboarding-operator-remote/managedresources/crds-and-rbac.yaml
+	@yq -i '.version |= (split(".") | .[2] = ((.[2] | tonumber) + 1) | join("."))' metal-onboarding-operator-remote/Chart.yaml
 
 build-argora-operator:
 	@helm dep up argora-operator
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' argora-operator/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' argora-operator/Chart.yaml
 
 build-argora-operator-remote-ddo:
 	@helm dep up argora-operator-remote-ddo
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' argora-operator-remote-ddo/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' argora-operator-remote-ddo/Chart.yaml
 
 build-argora-operator-remote:
 	@helm dep up argora-operator-remote
@@ -360,7 +354,7 @@ build-argora-operator-remote:
 		$(SED) 's/kind: Role/kind: ClusterRole/g' - | \
 		yq eval 'select(.kind != "Service" and .kind != "ValidatingWebhookConfiguration" and .kind != "ConfigMap" and .kind != "Secret")' - >\
 		argora-operator-remote/managedresources/crds-and-rbac.yaml
-	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 | tostring) | join("."))' argora-operator-remote/Chart.yaml
+	@yq -i '.version = (.version | split(".") | .[2] = ((.[2] | tonumber) + 1 ) | join("."))' argora-operator-remote/Chart.yaml
 
 build-khalkeon-remote:
 	@helm dep up khalkeon-remote

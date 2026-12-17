@@ -23,7 +23,11 @@ data:
 
       {{- if .Values.also_notify }}
       notify yes;
-      also-notify { {{ range .Values.also_notify }} {{ . }}; {{ end }} };
+      also-notify {
+      {{- range .Values.also_notify }}
+        {{ . }};
+      {{- end }}
+      };
       {{- end }}
 
       {{- if .Values.private_dns.enabled }}
@@ -59,6 +63,7 @@ data:
       {{- end }}
      };
      include "/etc/bind/named.conf.controls";
+     include "/etc/bind/named.conf.masters";
      include "/etc/bind/tsig.conf";
      statistics-channels {
       inet 127.0.0.1 port {{ .Values.stats_port }} allow { 127.0.0.1; };
@@ -70,6 +75,17 @@ data:
        primaries { {{ .Values.master_server }} port {{ .Values.master_server_port }}; };
      };
      {{- end }}
+
+     {{- /* include anything else if so specified */}}
+     {{- if .Values.include_conf }}
+     {{- range .Values.include_conf }}
+     include "{{ . }}";
+     {{- end }}
+     {{- end }}
+
+  named.conf.masters: |
+    {{- include (print .Template.BasePath "/etc/_named.conf.masters.tpl") . | indent 4 }}
+
 {{ end }}
 
 {{- if .Values.bind_scripts }}
@@ -121,9 +137,7 @@ metadata:
 data:
   init.sh: |
     storage_mountpoint={{ .Values.storage_mountpoint | default "/var/lib/bind" | quote }}
-    export storage_mountpoint
 
-    mkdir -p "$storage_mountpoint"
     chown -R named: "$storage_mountpoint"
 
     {{- if eq .Values.name "bind-nsm" }}
@@ -135,7 +149,7 @@ data:
     # invoke pre-start scripts if found
     if [ -e /opt/bind/scripts/copy-etc-bind-to-pvc.sh ]; then
       echo "Invoking pre-start scripts..."
-      /opt/bind/scripts/copy-etc-bind-to-pvc.sh
+      /opt/bind/scripts/copy-etc-bind-to-pvc.sh "$storage_mountpoint"
     fi
 
     exec named -c /etc/bind/named.conf -g -u named

@@ -126,7 +126,7 @@ Helm values:
 
 - Controller: `registry.k8s.io/capi-ipam-ic/cluster-api-ipam-in-cluster-controller:v1.1.1`
   → `keppel.global.cloud.sap/ccloud-gcr-mirror/k8s-staging-capi-ipam-ic/cluster-api-ipam-in-cluster-controller:v1.1.1`.
-- Injector: `ghcr.io/sap-cloud-infrastructure/webhook-injector:sha-bb2f978ca889e1da27c33faba3fe78b1b1dfd221`
+- Injector: `ghcr.io/sap-cloud-infrastructure/webhook-injector:sha-b4b3983d0a3ca010186f1b85ca3d58335894a0b8`
   → `keppel.global.cloud.sap/i-cant-believe-its-not-cloud-infrastructure-dev/webhook-injector` with the same tag.
 
 The shared seed kubeconfig and manager host retain neutral placeholders.
