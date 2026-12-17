@@ -96,6 +96,30 @@
     </pattern>
   </parse>
 </source>
+
+<source>
+  @type tail
+  @id swift
+  path /var/log/pods/swift_swift-proxy-cluster-3-*/*/*.log,/var/log/pods/swift_swift-account-caretaker-collect-*/*/*.log
+  pos_file /var/log/swift-audit.log.pos
+  tag swift.*
+  <parse>
+  @type multi_format
+    <pattern>
+      format regexp
+      expression /^(?<time>.+) (?<stream>stdout|stderr)( (?<logtag>.))? (?<log>.*)$/
+      time_key time
+      time_format '%Y-%m-%dT%H:%M:%S.%NZ'
+      keep_time_key true
+    </pattern>
+    <pattern>
+      format json
+      time_format '%Y-%m-%dT%H:%M:%S.%N%:z'
+      time_key time
+      keep_time_key true
+    </pattern>
+  </parse>
+</source>
 {{- end }}
 
 {{- if .Values.kubeAPIServer }}
@@ -345,6 +369,23 @@
 @include /fluentd/etc/prometheus.conf
 
 {{- if eq .Values.global.clusterType "metal" }}
+<filter swift.**>
+  @type grep
+  <exclude>
+    key log
+    pattern /Using identity/
+  </exclude>
+</filter>
+
+<filter swift.**>
+  @type record_transformer
+  <record>
+    sap.cc.audit.source "swift"
+    sap.cc.cluster "{{ $.Values.global.cluster }}"
+    sap.cc.region "{{ $.Values.global.region }}"
+  </record>
+</filter>
+
 <filter keystone.** keystone-global.** coredns-api.**>
   @type kubernetes_metadata
   @id kubernetes
