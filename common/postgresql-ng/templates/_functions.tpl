@@ -23,15 +23,19 @@
   {{- printf "%s/shared-app-images/%s:%s" $registry $repo $tag -}}
 {{- end -}}
 
+{{- define "postgresql-ng.shared-preload-libraries" -}}
+  {{- keys .Values.extensions | sortAlpha | join "," -}}
+{{- end -}}
+
 {{- define "postgresql-ng.tags_json" -}}
 {{/* Do not change these marker comments! They are required for the automation that updates this data. */}}
 {{/* -----BEGIN TAGS_JSON PAYLOAD----- */}}
 {
   "alpine-kubectl": {
-    "latest": "latest-20261108150309"
+    "latest": "latest-20261214125635"
   },
   "alpine-psql": {
-    "latest": "latest-20261113113208"
+    "latest": "latest-20261216080954"
   }
 }
 {{/* -----END TAGS_JSON PAYLOAD----- */}}

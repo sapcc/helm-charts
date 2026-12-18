@@ -41,12 +41,19 @@ annotations:
   {{- end }}
 {{- end }}
 
-{{- define "job_name" }}
+{{- define "nova.job_name" }}
   {{- $name := index . 1 }}
+  {{- $skipHash := false }}
+  {{- if gt (len .) 2 }}
+    {{- $skipHash = index . 2 }}
+  {{- end }}
   {{- with index . 0 }}
-    {{- $bin := include (print .Template.BasePath "/bin/_" $name ".tpl") . }}
-    {{- $all := list $bin (include (print .Template.BasePath "/etc-configmap.yaml") .) (include (print .Template.BasePath "/etc-secret.yaml") .) (include "utils.proxysql.job_pod_settings" . ) (include "utils.proxysql.volume_mount" . ) (include "utils.proxysql.container" . ) (include "utils.proxysql.volumes" .) (tuple . (dict) | include "utils.snippets.kubernetes_entrypoint_init_container") | join "\n" }}
-    {{- $hash := empty .Values.proxysql.mode | ternary $bin $all | sha256sum }}
+    {{- $hash := "" }}
+    {{- if not $skipHash }}
+      {{- $job := printf "nova.%s_job" ($name | replace "-" "_") }}
+      {{- $content := list (tuple . true | include $job) (include (print .Template.BasePath "/bin/_" $name ".tpl") .) (include (print .Template.BasePath "/etc-configmap.yaml") .) (include (print .Template.BasePath "/etc-secret.yaml") .) (include "proxysql_secret" .) }}
+      {{- $hash = $content | join "\n" | sha256sum }}
+    {{- end }}
 {{- .Release.Name }}-{{ $name }}-{{ substr 0 4 $hash }}-{{ .Values.imageVersion | required "Please set nova.imageVersion or similar"}}
   {{- end }}
 {{- end }}
@@ -346,4 +353,18 @@ Params:
       "host" $rmqHost
     }}
   {{- include "utils.rabbitmq_url" (tuple $envAll $data) }}
+{{- end }}
+
+{{- define "nova.helpers.default_service_user_username" }}
+  {{- $su := .Values.service_users }}
+  {{- $defaultUsers := dict "service_user" $su.defaultUser }}
+  {{- $params := dict "target" "service_user" "users" $su.users "defaultUsers" $defaultUsers "key" "username" }}
+  {{- include "nova.helpers.default_user_value" $params }}
+{{- end }}
+
+{{- define "nova.helpers.default_service_user_password" }}
+  {{- $su := .Values.service_users }}
+  {{- $defaultUsers := dict "service_user" $su.defaultUser }}
+  {{- $params := dict "target" "service_user" "users" $su.users "defaultUsers" $defaultUsers "key" "password" }}
+  {{- include "nova.helpers.default_user_value" $params }}
 {{- end }}

@@ -21,7 +21,7 @@ spec:
 
         - name: persephone-terraform
           description: A service user for running terraform operations in Concourse pipelines
-          password: {{ printf "%s/concourse/teams/persephone/keystone-user/persephone-terraform/password" $vbase | quote }}
+          password: {{ printf "%s/shared/persephone/keystone-user/persephone-terraform/password" $vbase | quote }}
           role_assignments:
           - project: cloud_admin@ccadmin
             role: admin
@@ -49,6 +49,7 @@ spec:
         - name: persephone-{{ $landscape }}-gardener
           description: A service user for the gardener operator
           password: {{ printf "%s/%s/persephone/keystone-user/persephone-%s-operator/password" $vbase $region $landscape | quote }}
+      {{- end }}
 
         - name: persephone-{{ $landscape }}-operator
           description: A service user for the persephone-operator
@@ -66,14 +67,12 @@ spec:
             - domain: persephone
               role: admin
       {{- end }}
-      {{- end }}
 
     - name: ccadmin
       projects:
         {{- range $_, $landscape := $landscapes }}
         - name: cloud_admin
           role_assignments:
-            {{- if eq $region "eu-de-1" }}
             # TODO: how to achieve the same permissions without assigning such high privileges?
             # expected: user can CRUD "shoot service users" in 'persephone' domain; user can list domains to resolve 'persephone' domain name to domain ID
             - role: admin
@@ -82,7 +81,6 @@ spec:
             # expected: user can CRUD "shoot service users" in 'persephone' domain; user can list domains to resolve 'persephone' domain name to domain ID
             - role: admin
               user: persephone-{{ $landscape }}-webhook@Default
-            {{- end }}
         {{- end }}
 
 
@@ -114,10 +112,8 @@ spec:
         # the seeder creates these projects if they don't exist
         - name: persephone-{{ $landscape }}
           role_assignments:
-            {{- if eq $region "eu-de-1" }}
             - role: admin
               user: persephone-{{ $landscape }}-operator@Default
             - role: admin
               user: persephone-{{ $landscape }}-webhook@Default
-            {{- end }}
         {{- end }}

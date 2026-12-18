@@ -1,6 +1,6 @@
-{{- if not (has .Release.Namespace (list "garden" "garden-compute" "garden-storage")) -}}
 {{- $clusterValues := (get .Values "cluster" | default dict) -}}
 {{- $projectName := (get $clusterValues "gardenerProject" | default (include "cc-shoots-workerless.supportGroup" .)) -}}
+{{- if not (has .Release.Namespace (list "garden" "garden-compute" "garden-storage")) }}
 ---
 apiVersion: v1
 kind: Namespace
@@ -9,6 +9,8 @@ metadata:
   labels:
     gardener.cloud/role: project
     project.gardener.cloud/name: {{ $projectName }}
+{{- end }}
+{{- if not (has .Release.Namespace (list "garden-compute" "garden-storage")) }}
 ---
 apiVersion: core.gardener.cloud/v1beta1
 kind: Project

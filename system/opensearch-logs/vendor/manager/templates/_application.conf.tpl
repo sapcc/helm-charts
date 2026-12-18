@@ -64,7 +64,7 @@ auth = {
     url = "ldaps://{{.Values.global.ldap.host}}:{{.Values.global.ldap.port}}"
     method = "simple"
     base-dn = "{{.Values.global.ldap.search_base_dbs}},{{.Values.global.ldap.suffix}}"
-    bind-dn = "{{.Values.global.ldap.bind_dn}},{{.Values.global.ldap.suffix}}"
+    bind-dn = "CN={{.Values.global.ldap.bind_user}},{{.Values.global.ldap.bind_dn}},{{.Values.global.ldap.suffix}}"
     bind-pw = "{{.Values.global.ldap.password}}"
     user-template = "%s@{{.Values.global.ldap.userdomain}}"
     group-search {

@@ -3,6 +3,9 @@ apiVersion: apps/v1
 
 metadata:
   name: liquid-ceph
+  annotations:
+    # restart pods when secrets-injector rotates credentials in the Secret
+    secret.reloader.stakater.com/reload: "liquid-ceph-openstack"
 
 spec:
   revisionHistoryLimit: 5
@@ -50,6 +53,20 @@ spec:
           env:
           - name: OS_AUTH_URL
             value: "https://identity-3.{{ .Values.global.region }}.cloud.sap/v3"
+          {{- if .Values.openstack.applicationCredentialID }}
+          - name: OS_AUTH_TYPE
+            value: "v3applicationcredential"
+          - name: OS_APPLICATION_CREDENTIAL_ID
+            valueFrom:
+              secretKeyRef:
+                name: liquid-ceph-openstack
+                key: application_credential_id
+          - name: OS_APPLICATION_CREDENTIAL_SECRET
+            valueFrom:
+              secretKeyRef:
+                name: liquid-ceph-openstack
+                key: application_credential_secret
+          {{- else }}
           - name: OS_USER_DOMAIN_NAME
             value: "Default"
           - name: OS_USERNAME
@@ -63,6 +80,7 @@ spec:
             value: "Default"
           - name: OS_PROJECT_NAME
             value: "service"
+          {{- end }}
           - name: OS_REGION_NAME
             value: {{ quote $.Values.global.region }}
           - name: LIQUID_POLICY_PATH

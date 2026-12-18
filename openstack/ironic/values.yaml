@@ -18,16 +18,16 @@ rbac:
 global:
   ironicApiPortInternal: "6385"
   # ironic_tftp_ip: null
-  ironicServiceUser: ironic
   ironictftpPortPublic: "69"
   ironic_pxe_port_public: "69"
-  dbUser: ironic
-  fernetRouter:
-    image: "monsoon/fernet-router:latest"
   domain_seeds:
     skip_hcm_domain: false
   linkerd_requested: false
   gardener_enabled: false
+
+service_users:
+  defaultUser: null
+  users: {}
 
 imageVersion: rocky-20200214123740
 imageVersionStaticdhcpd: rocky-20201012110713
@@ -162,6 +162,7 @@ swift:
 api:
   override: {}
   api_workers: 4
+  priorityClassName: critical-payload
 
 inspector:
   standalone: true
@@ -178,13 +179,13 @@ inspector:
       router: null
 
 conductor:
+  replicas: 2
   hosts: []
   deploy:
     protocol: "http"
     port: 8088
     erase_devices_priority: 0
   defaults:
-    replicas: 2
     default:
       enabled_hardware_types: ipmi, idrac, redfish
       enabled_boot_interfaces: pxe, ipxe, idrac-redfish-virtual-media, redfish-virtual-media

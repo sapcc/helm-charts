@@ -451,6 +451,7 @@ extensions:
     # its entry via the annotation oidc-apps.extensions.gardener.cloud/client-name.
     # If only one entry is present, it is used for all seeds without an annotation.
     clients: []
+    perRegionClientName: false
     values:
       replicaCount: 1
       image:
@@ -504,6 +505,15 @@ extensions:
         - name: multus-cni
           repository: keppel.global.cloud.sap/ccloud-ghcr-io-mirror/k8snetworkplumbingwg/multus-cni
           tag: v4.2.4
+    # imageOverrides pins single images by name on top of whichever imageVectorOverwrite list is
+    # used (a garden's own list replaces the list above as a whole). An entry replaces the list
+    # entries with that name, or is appended if the list lacks it. Works for every extension.
+    # Example:
+    #   imageOverrides:
+    #     bird-exporter:
+    #       repository: keppel.global.cloud.sap/gardener-releases/ghcr_io/czerwonk/bird_exporter
+    #       tag: sha256:9c30d1dc91a85663eb4e9035feaf113438c06836162797d390539d7d2d3f7221
+    imageOverrides: {}
   gardenlinux:
     enabled: false
     version: v0.43.0
@@ -530,10 +540,201 @@ extensions:
         repository: keppel.global.cloud.sap/ccloud-europe-docker-pkg-dev-mirror/gardener-project/releases/charts/gardener/extensions/provider-openstack
     machineTypes: []
     machineImages: []
+    # providerConfig is passed through verbatim as the openstack CloudProfileConfig
+    # (openstack.provider.extensions.gardener.cloud/v1alpha1). Any field of the upstream type can be set here:
+    # keystoneURLs is generated from .regions and must not be set.
     providerConfig:
       machineImages: []
       rescanBlockStorageOnResize: true
-      storageClasses: []
+      constraints:
+        floatingPools:
+          - name: FloatingIP*
+            region: ap-ae-1
+          - name: FloatingIP*
+            region: ap-au-1
+          - name: FloatingIP*
+            region: ap-cn-1
+          - name: FloatingIP*
+            region: ap-jp-1
+          - name: FloatingIP*
+            region: ap-jp-2
+          - name: FloatingIP*
+            region: ap-sa-1
+          - name: FloatingIP*
+            region: ap-sa-2
+          - name: FloatingIP*
+            region: eu-de-1
+          - name: FloatingIP*
+            region: eu-de-2
+          - name: FloatingIP*
+            region: eu-de-3
+          - name: FloatingIP*
+            region: eu-nl-1
+          - name: FloatingIP*
+            region: la-br-1
+          - name: FloatingIP*
+            region: na-ca-1
+          - name: FloatingIP*
+            region: na-us-1
+          - name: FloatingIP*
+            region: na-us-2
+          - name: FloatingIP*
+            region: na-us-3
+          - name: FloatingIP*
+            region: qa-de-1
+            # from cloudprofile converged-cloud-cis
+          - name: cis-ciea-*
+            region: ap-ae-1
+          - name: cis-ciea-*
+            region: ap-au-1
+          - name: cis-ciea-*
+            region: ap-cn-1
+          - name: cis-ciea-*
+            region: ap-jp-1
+          - name: cis-ciea-*
+            region: ap-jp-2
+          - name: cis-ciea-*
+            region: ap-sa-1
+          - name: cis-ciea-*
+            region: ap-sa-2
+          - name: cis-ciea-*
+            region: eu-de-1
+          - name: cis-ciea-*
+            region: eu-de-2
+          - name: cis-ciea-*
+            region: eu-de-3
+          - name: cis-ciea-*
+            region: eu-nl-1
+          - name: cis-ciea-*
+            region: la-br-1
+          - name: cis-ciea-*
+            region: na-ca-1
+          - name: cis-ciea-*
+            region: na-us-1
+          - name: cis-ciea-*
+            region: na-us-2
+          - name: cis-ciea-*
+            region: na-us-3
+          - name: cis-gmp-*
+            region: ap-ae-1
+          - name: cis-gmp-*
+            region: ap-au-1
+          - name: cis-gmp-*
+            region: ap-cn-1
+          - name: cis-gmp-*
+            region: ap-jp-1
+          - name: cis-gmp-*
+            region: ap-jp-2
+          - name: cis-gmp-*
+            region: ap-sa-1
+          - name: cis-gmp-*
+            region: ap-sa-2
+          - name: cis-gmp-*
+            region: eu-de-1
+          - name: cis-gmp-*
+            region: eu-de-2
+          - name: cis-gmp-*
+            region: eu-de-3
+          - name: cis-gmp-*
+            region: eu-nl-1
+          - name: cis-gmp-*
+            region: la-br-1
+          - name: cis-gmp-*
+            region: na-ca-1
+          - name: cis-gmp-*
+            region: na-us-1
+          - name: cis-gmp-*
+            region: na-us-2
+          - name: cis-gmp-*
+            region: na-us-3
+          - name: cis-sni-*
+            region: eu-de-1
+          - name: cis-sni-*
+            region: eu-de-2
+          - name: cis-sni-*
+            region: eu-de-3
+            # from cloudprofile converged-cloud-neo
+          - name: neo-*
+            region: eu-de-1
+          - name: neo-gmp-*
+            region: ap-ae-1
+          - name: neo-gmp-*
+            region: ap-au-1
+          - name: neo-gmp-*
+            region: ap-cn-1
+          - name: neo-gmp-*
+            region: ap-jp-1
+          - name: neo-gmp-*
+            region: ap-jp-2
+          - name: neo-gmp-*
+            region: ap-sa-1
+          - name: neo-gmp-*
+            region: ap-sa-2
+          - name: neo-gmp-*
+            region: eu-de-1
+          - name: neo-gmp-*
+            region: eu-de-2
+          - name: neo-gmp-*
+            region: eu-de-3
+          - name: neo-gmp-*
+            region: eu-nl-1
+          - name: neo-gmp-*
+            region: la-br-1
+          - name: neo-gmp-*
+            region: na-ca-1
+          - name: neo-gmp-*
+            region: na-us-1
+          - name: neo-gmp-*
+            region: na-us-2
+          - name: neo-gmp-*
+            region: na-us-3
+          - name: gmp-*
+            region: ap-ae-1
+          - name: gmp-*
+            region: ap-au-1
+          - name: gmp-*
+            region: ap-cn-1
+          - name: gmp-*
+            region: ap-jp-1
+          - name: gmp-*
+            region: ap-jp-2
+          - name: gmp-*
+            region: ap-sa-1
+          - name: gmp-*
+            region: ap-sa-2
+          - name: gmp-*
+            region: eu-de-1
+          - name: gmp-*
+            region: eu-de-2
+          - name: gmp-*
+            region: eu-de-3
+          - name: gmp-*
+            region: eu-nl-1
+          - name: gmp-*
+            region: la-br-1
+          - name: gmp-*
+            region: na-ca-1
+          - name: gmp-*
+            region: na-us-1
+          - name: gmp-*
+            region: na-us-2
+          - name: gmp-*
+            region: na-us-3
+        loadBalancerProviders:
+          - name: f5
+      # Optional fields (unset by default):
+      # storageClasses: []
+      # dnsServers: []
+      # dhcpDomain: ''
+      # keystoneURL: ''
+      # keystoneCACert: ''
+      # keystoneForceInsecure: false
+      # requestTimeout: 30s
+      # ignoreVolumeAZ: false
+      # nodeVolumeAttachLimit: 0
+      # useSNAT: false
+      # serverGroupPolicies: []
+      # resolvConfOptions: []
     regions: []
     imageVectorOverwrite:
       images:
@@ -899,6 +1100,10 @@ extensions:
     values:
       image:
         repository: keppel.global.cloud.sap/ccloud-europe-docker-pkg-dev-mirror/gardener-project/releases/gardener/extensions/shoot-networking-problemdetector
+    imageVectorOverwrite:
+      images:
+        - name: network-problem-detector-agent
+          repository: keppel.global.cloud.sap/gardener-releases/gardener-project/releases/gardener/network-problem-detector
     helm:
       ociRepository:
         repository: keppel.global.cloud.sap/ccloud-europe-docker-pkg-dev-mirror/gardener-project/releases/charts/gardener/extensions/shoot-networking-problemdetector

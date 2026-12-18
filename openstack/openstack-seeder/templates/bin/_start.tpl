@@ -12,7 +12,7 @@ URL_BASE={{include "keystone_url" .}}
 export OS_AUTH_URL=${URL_BASE}/v3
 export OS_AUTH_TYPE=v3password
 export OS_USERNAME={{ .Values.keystone.username }}
-export OS_PASSWORD={{ .Values.keystone.password }}
+# OS_PASSWORD is injected via secretKeyRef in the Deployment
 {{- if .Values.keystone.userDomainId }}
 export OS_USER_DOMAIN_ID={{ .Values.keystone.userDomainId }}
 {{- end }}
@@ -36,5 +36,15 @@ export OS_DOMAIN_ID={{ .Values.keystone.domainId }}
 {{- end }}
 export OS_REGION={{.Values.global.region}}
 
+# Sidecar configuration — the Python seeder reads these instead of CLI flags
+export SEEDER_INTERFACE={{ default "internal" .Values.seeder.interface | quote }}
+export SEEDER_LOG_LEVEL={{ default "INFO" .Values.seeder.logLevel | quote }}
+{{- if .Values.dryRun }}
+export SEEDER_DRY_RUN=true
+{{- end }}
+
+echo "Starting openstack-seeder sidecar.."
+openstack-seed-loader &
+
 echo "Starting openstack-seeder.."
-/usr/local/bin/openstack-seeder --logtostderr --v {{ default 1 .Values.logLevel }} --resync {{ default "24h" .Values.resync | quote }} {{- if .Values.dryRun }} --dry-run{{- end }} {{- range (.Values.ignoreNamespace | splitList ",") }}{{- if . }} --ignorenamespace={{- . }}{{- end }}{{- end }} {{- range (.Values.onlyNamespace | splitList ",") }}{{- if . }} --onlynamespace={{- . }}{{- end }}{{- end }}
+exec /usr/local/bin/openstack-seeder --logtostderr --v {{ default 1 .Values.logLevel }} --resync {{ default "24h" .Values.resync | quote }} {{- if .Values.dryRun }} --dry-run{{- end }} {{- range (.Values.ignoreNamespace | splitList ",") }}{{- if . }} --ignorenamespace={{- . }}{{- end }}{{- end }} {{- range (.Values.onlyNamespace | splitList ",") }}{{- if . }} --onlynamespace={{- . }}{{- end }}{{- end }}

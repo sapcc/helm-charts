@@ -325,7 +325,7 @@ else
 
   # initContainer webhook-injector image overridden to keppel mirror
   injector_image=$(yq eval 'select(.kind == "Deployment" and .metadata.name == "ipam-capi-controller-manager") | .spec.template.spec.initContainers[] | select(.name == "webhook-injector") | .image' "$SEED")
-  if [[ "$injector_image" != "keppel.global.cloud.sap/i-cant-believe-its-not-cloud-infrastructure-dev/webhook-injector:sha-bb2f978ca889e1da27c33faba3fe78b1b1dfd221" ]]; then
+  if [[ "$injector_image" != "keppel.global.cloud.sap/i-cant-believe-its-not-cloud-infrastructure-dev/webhook-injector:sha-b4b3983d0a3ca010186f1b85ca3d58335894a0b8" ]]; then
     echo "FAIL: webhook-injector image not transformed to keppel mirror (got: $injector_image)"
     failed=1
   else

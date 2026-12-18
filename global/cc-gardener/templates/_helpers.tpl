@@ -28,6 +28,10 @@ Priority for imageVectorOverwrite:
   2. parentValues.imageVectorOverwrite (if parentValues provided)
   3. extensionContext.imageVectorOverwrite (root level, if extensionContext provided)
 
+extensionContext.imageOverrides (map: image name -> image entry) is applied to whichever
+imageVectorOverwrite was picked: it replaces the entries with that name and appends the
+image if the list lacks it. This pins single images without copying the whole list.
+
 If only repository is specified, tag defaults via fallback chain.
 All other values pass through unchanged.
 */}}
@@ -210,6 +214,49 @@ All other values pass through unchanged.
   {{- else if $rootImageVectorOverwrite -}}
     {{- $_ := set $result "imageVectorOverwrite" $rootImageVectorOverwrite -}}
   {{- end -}}
+{{- end -}}
+
+{{- /* Apply extensionContext.imageOverrides (image name -> image entry) to the picked list:
+       an override replaces the entries with its name (once, at the first one's position),
+       images missing from the list are appended, all other entries stay as they are */ -}}
+{{- $imageOverrides := dict -}}
+{{- if hasKey $extensionContext "imageOverrides" -}}
+  {{- $imageOverrides = $extensionContext.imageOverrides | default dict -}}
+{{- end -}}
+{{- if $imageOverrides -}}
+  {{- if not (kindIs "map" $imageOverrides) -}}
+    {{- fail "imageOverrides must be a map: image name -> {repository: ..., tag: ...}" -}}
+  {{- end -}}
+  {{- $overrideEntries := dict -}}
+  {{- range $name, $override := $imageOverrides -}}
+    {{- if not (kindIs "map" $override) -}}
+      {{- fail (printf "imageOverrides.%s must be a map like {repository: ..., tag: ...}" $name) -}}
+    {{- end -}}
+    {{- $_ := set $overrideEntries $name (merge (dict "name" $name) $override) -}}
+  {{- end -}}
+  {{- $ivo := index $result "imageVectorOverwrite" | default dict -}}
+  {{- if kindIs "string" $ivo -}}
+    {{- $ivo = fromYaml $ivo -}}
+    {{- if hasKey $ivo "Error" -}}
+      {{- fail (printf "imageOverrides: cannot parse imageVectorOverwrite: %s" $ivo.Error) -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $images := list -}}
+  {{- $applied := dict -}}
+  {{- range (index $ivo "images" | default list) -}}
+    {{- if not (hasKey $overrideEntries .name) -}}
+      {{- $images = append $images . -}}
+    {{- else if not (hasKey $applied .name) -}}
+      {{- $images = append $images (index $overrideEntries .name) -}}
+      {{- $_ := set $applied .name true -}}
+    {{- end -}}
+  {{- end -}}
+  {{- range $name, $entry := $overrideEntries -}}
+    {{- if not (hasKey $applied $name) -}}
+      {{- $images = append $images $entry -}}
+    {{- end -}}
+  {{- end -}}
+  {{- $_ := set $result "imageVectorOverwrite" (merge (dict "images" $images) (omit $ivo "images")) -}}
 {{- end -}}
 
 {{- if $result -}}

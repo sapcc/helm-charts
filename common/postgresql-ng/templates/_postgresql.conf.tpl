@@ -1,5 +1,5 @@
 # extension loading
-shared_preload_libraries = '{{ keys .Values.extensions | sortAlpha | join ","}}'
+shared_preload_libraries = '{{ include "postgresql-ng.shared-preload-libraries" . }}'
 {{- range $k, $v := .Values.extensions }}
 {{- range $k2, $v2 := $v }}
 {{$k}}.{{$k2}} = {{$v2}}

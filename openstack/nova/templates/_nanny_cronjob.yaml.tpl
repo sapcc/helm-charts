@@ -52,6 +52,10 @@ spec:
                   items:
                   - key: api-db.conf
                     path: nova.conf.d/api-db.conf
+                  {{- if $values.add_keystoneauth_conf }}
+                  - key: keystoneauth-secrets.conf
+                    path: nova.conf.d/keystoneauth-secrets.conf
+                  {{- end }}
                   {{- if $values.add_cell0_conf }}
                   - key: cell0.conf
                     path: nova.conf.d/cell0.conf
@@ -76,6 +80,7 @@ spec:
             {{- end }}
             - name: PYTHONWARNINGS
               value: {{ .Values.python_warnings | quote }}
+            {{- include "utils.trust_bundle.env" . | indent 12 }}
             volumeMounts:
             - mountPath: /etc/nova
               name: nova-etc

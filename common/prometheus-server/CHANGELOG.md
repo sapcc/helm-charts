@@ -1,3 +1,7 @@
+## 8.4.1
+
+* region can now be specified for the swift backend in case cross region backing is needed
+
 ## 8.4.0
 
 * add `storageClassName` attribute to prometheus `volumeClaimTemplate`

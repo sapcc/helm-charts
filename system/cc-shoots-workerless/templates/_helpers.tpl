@@ -1,7 +1,7 @@
 {{- define "cc-shoots-workerless.clusterRegion" -}}
 {{- $clusterName := required "helper argument clusterName is required" .clusterName -}}
-{{- $cluster := required (printf "clusters.%s is required" $clusterName) .cluster -}}
-{{- required (printf "clusters.%s.region is required" $clusterName) $cluster.region -}}
+{{- $cluster := required (printf "shoots.%s is required" $clusterName) .cluster -}}
+{{- required (printf "shoots.%s.region is required" $clusterName) $cluster.region -}}
 {{- end -}}
 
 {{- define "cc-shoots-workerless.clusterType" -}}
@@ -14,7 +14,7 @@
 
 {{- define "cc-shoots-workerless.seedName" -}}
 {{- $clusterName := required "helper argument clusterName is required" .clusterName -}}
-{{- $cluster := required (printf "clusters.%s is required" $clusterName) .cluster -}}
+{{- $cluster := required (printf "shoots.%s is required" $clusterName) .cluster -}}
 {{- $regionName := required "helper argument regionName is required" .regionName -}}
 {{- $seedType := .seedType -}}
 {{- if $cluster.seedName -}}

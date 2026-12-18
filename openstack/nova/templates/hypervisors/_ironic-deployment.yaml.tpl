@@ -66,6 +66,7 @@ spec:
           - name: PYTHONWARNINGS
             value: {{ or $hypervisor.python_warnings .Values.python_warnings | quote }}
 {{- end }}
+          {{- include "utils.trust_bundle.env" . | indent 10 }}
           {{- if .Values.pod.resources.hv_ironic }}
           resources:
 {{ toYaml .Values.pod.resources.hv_ironic | indent 12 }}

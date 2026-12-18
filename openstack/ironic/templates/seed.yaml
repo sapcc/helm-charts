@@ -647,7 +647,7 @@ spec:
     vcpus: 384
     ram: 12582912
     disk: 447
-    is_public: false
+    is_public: true
     extra_specs:
       "catalog:description": Baremetal 8 sockets, 48 cores, 12TB RAM, Sapphire Rapids
       "resources:CUSTOM_BM_S8_C48_M12288_V0": "1"
@@ -686,9 +686,15 @@ spec:
   domains:
   - name: Default
     users:
-    - name: '{{ .Values.global.ironicServiceUser | default "ironic" | include "resolve_secret" }}'
+    {{- range $userKey, $userValue := .Values.service_users.users }}
+    {{- $username := $userValue.username | required (printf "'.Values.service_users.users.%s.username' is required" $userKey) }}
+    {{- $password := $userValue.password | required (printf "'.Values.service_users.users.%s.password' is required" $userKey) }}
+    - name: '{{ $username | include "resolve_secret" }}'
       description: Ironic Service
-      password: '{{ required ".Values.global.ironic_service_password is missing" .Values.global.ironic_service_password | include "resolve_secret" }}'
+      password: '{{ $password | include "resolve_secret" }}'
+      {{- if $userValue.deleted }}
+      deleted: {{ $userValue.deleted }}
+      {{- end }}
       role_assignments:
       - project: service
         role: service
@@ -702,6 +708,7 @@ spec:
         role: cloud_image_admin
       - project: service
         role: cloud_objectstore_admin
+    {{- end }}
 
   {{- range $domains}}
   {{- if and (not (hasPrefix "iaas-" .)) (not (eq . "Default"))}}
@@ -716,8 +723,12 @@ spec:
         role: cloud_baremetal_admin
       - user: ipmi_exporter@Default
         role: cloud_compute_admin
-      - user: ironic@Default
+      {{- range $_, $userValue := $.Values.service_users.users }}
+      {{- if not $userValue.deleted }}
+      - user: '{{ $userValue.username | include "resolve_secret" }}@Default'
         role: objectstore_admin
+      {{- end }}
+      {{- end }}
     {{- end }}
     groups:
     {{- if eq . "ccadmin"}}

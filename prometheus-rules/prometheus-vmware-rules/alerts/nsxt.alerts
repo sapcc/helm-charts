@@ -288,11 +288,11 @@ groups:
   - alert: NSXTTransportNodeConnectivityNotUP
     expr: |
         label_replace(vrops_nsxt_transport_node_alert_info{alert_name="Transport Node Controller/Manager Connectivity is not UP"}, "hostsystem", "$1", "nsxt_transport_node", "(.*)")
-        AND on (hostsystem) vrops_hostsystem_runtime_connectionstate{state="notResponding"}
+        AND on (hostsystem) vrops_hostsystem_runtime_connectionstate{state!="notResponding"}
         AND on (hostsystem) vrops_hostsystem_runtime_maintenancestate{state="notInMaintenance"}
         AND on (hostsystem) vrops_hostsystem_runtime_powerstate{state="Powered On"}
     labels:
-      severity: critical
+      severity: info
       tier: vmware
       service: network
       support_group: compute

@@ -502,7 +502,7 @@ tls:
   # TLS lifecycle manager binary for bootstrap Job and rotation CronJob
   lifecycle:
     image: keppel.eu-de-1.cloud.sap/ccloud/tls-lifecycle-manager
-    imageTag: "20260818160021"
+    imageTag: "20261019090505@sha256:be2184820a13ac9caa7aa55792add86487302302cf8bd62b14564b8fb137e557"
   # cert-manager issuer configuration
   issuerName: digicert-issuer
   issuerKind: ClusterIssuer
@@ -579,6 +579,16 @@ hsm:
     requests:
       memory: 500Mi
       cpu: 300m
+
+# Utimaco multitenant PKCS#11 crypto plugin values (rendered into
+# [multitenant_p11_crypto_plugin:utimaco_hsm] in secrets.conf).
+# Region values files populate these via vault+kvv2:/// references.
+utimaco_hsm:
+  # 32-byte AES-256 HSM config key, stored base64. Used by the plugin to
+  # decrypt per-project CU-PINs from project_token_configs rows. Chart
+  # mounts this value at /mnt/secrets/hsm-config-key (the plugin's
+  # config_key_path default). Required when hsm.utimaco_hsm.enabled=true.
+  config_key: ""
 
 utils:
   trust_bundle:

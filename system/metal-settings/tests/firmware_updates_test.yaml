@@ -39,10 +39,10 @@ tests:
           namespace: metal-servers
           any: true
 
-  - it: should set the namespace from clusterConfig.managedNamespace
+  - it: should set the namespace from crdVersionControl.features.firmware.namespace
     set:
       crdVersionControl.features.firmware.enabled: true
-      clusterConfig.managedNamespace: custom-namespace
+      crdVersionControl.features.firmware.namespace: custom-namespace
     documentSelector:
       path: metadata.name
       value: dell-poweredge-r7615-sci-k8s-controlplane
@@ -50,6 +50,18 @@ tests:
       - equal:
           path: metadata.namespace
           value: custom-namespace
+
+  - it: should not use clusterConfig.managedNamespace for the namespace
+    set:
+      crdVersionControl.features.firmware.enabled: true
+      clusterConfig.managedNamespace: kube-system
+    documentSelector:
+      path: metadata.name
+      value: dell-poweredge-r7615-sci-k8s-controlplane
+    asserts:
+      - equal:
+          path: metadata.namespace
+          value: metal-servers
 
   - it: should set correct serverSelector labels
     set:

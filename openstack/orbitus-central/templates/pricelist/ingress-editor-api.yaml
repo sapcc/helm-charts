@@ -1,5 +1,7 @@
 {{- $deployment_name := .Values.orbitus.deployment_name | required "missing value for .Values.orbitus.deployment_name" -}}
-{{- $tld    := .Values.global.tld    | required "missing value for .Values.global.tld"    -}}
+{{- $region := .Values.global.region | required "missing value for .Values.global.region" -}}
+{{- $tld := .Values.global.tld | required "missing value for .Values.global.tld" -}}
+{{- $host := printf "orbitus-pricelist-editor-central%s.global.%s" (ternary "-qa" "" (hasPrefix "qa-" $region)) $tld -}}
 
 kind: Ingress
 apiVersion: networking.k8s.io/v1
@@ -17,9 +19,9 @@ metadata:
 spec:
   tls:
     - secretName: pricelist-editor-api
-      hosts: [ orbitus-pricelist-editor-{{ $deployment_name }}.global.{{ $tld }} ]
+      hosts: [ {{ quote $host }} ]
   rules:
-    - host: orbitus-pricelist-editor-{{ $deployment_name }}.global.{{ $tld }}
+    - host: {{ quote $host }}
       http:
         paths:
           - path: /

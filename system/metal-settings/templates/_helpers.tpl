@@ -113,6 +113,71 @@ Usage:
 {{- end -}}
 
 {{/*
+Consolidates ONE version-kind step (BMCVersionSet/BIOSVersionSet) that resolved for two different
+cluster types (or rules). Version-kind resources render once per model and their selector has no
+cluster-type dimension, so a server filter written under one cluster type applies to that model's
+servers in every cluster type. The two resolutions may therefore differ ONLY in params.serverFilter
+(anything else - version, image, gates, order, ... - still fails fast), and are merged as:
+  - excluded: union (a carve-out declared under any cluster type applies everywhere);
+  - included: union, unless either side has no include list, which means "unrestricted" and wins.
+
+Expected input:
+  dict "existing" <step> "incoming" <step> "kind" "BMCVersionSet" "vendor" .. "model" .. "stepName" ..
+       "existingClusterType" .. "clusterType" ..
+Output must be piped through `fromYaml` by the caller (the merged step).
+*/}}
+{{/*
+Resolved resource name of ONE version-kind step: setMetadataName (tpl-evaluated) if set, else
+"<vendor>-<model>" (+ "-<step>" when readinessGates are enabled). Version-kind steps are
+identified by this name, so a rule's overridden variant of a step (different name) is a separate
+resource next to the default one, while identical names across cluster types/rules are merged.
+
+Expected input: dict "vendor" .. "model" .. "stepName" .. "step" <step> "gatesEnabled" <bool> "root" $
+*/}}
+{{- define "metal-settings.versionResourceName" -}}
+{{- $params := .step.params | default dict -}}
+{{- $name := printf "%s-%s" (lower .vendor) (lower .model) -}}
+{{- if .gatesEnabled -}}
+{{- $name = printf "%s-%s-%s" (lower .vendor) (lower .model) .stepName -}}
+{{- end -}}
+{{- if $params.setMetadataName -}}
+{{- $name = tpl $params.setMetadataName .root -}}
+{{- end -}}
+{{- $name -}}
+{{- end -}}
+
+{{- define "metal-settings.mergeVersionStep" -}}
+{{- $a := deepCopy .existing -}}
+{{- $b := deepCopy .incoming -}}
+{{- $filterA := dig "params" "serverFilter" dict $a -}}
+{{- $filterB := dig "params" "serverFilter" dict $b -}}
+{{- $_ := unset (index $a "params") "serverFilter" -}}
+{{- $_ := unset (index $b "params") "serverFilter" -}}
+{{- if not (deepEqual $a $b) -}}
+{{- fail (printf "metal-settings: parameters.%s.%s resource %q (%s) resolves differently for cluster type %q than for cluster type %q in more than its server filters - resources with the same name are rendered once and may only differ in include/exclude servers across cluster types/rules; give a variant (e.g. a rollouts.types rule with overrides) its own setMetadataName" .vendor .model .stepName .kind .clusterType .existingClusterType) -}}
+{{- end -}}
+{{- $excluded := concat (dig "excluded" list $filterA) (dig "excluded" list $filterB) | uniq | sortAlpha -}}
+{{- $included := list -}}
+{{- if and (dig "included" list $filterA) (dig "included" list $filterB) -}}
+{{- $included = concat (dig "included" list $filterA) (dig "included" list $filterB) | uniq | sortAlpha -}}
+{{- end -}}
+{{- $merged := deepCopy .incoming -}}
+{{- $mergedFilter := dict -}}
+{{- if $included -}}
+{{- $_ := set $mergedFilter "included" $included -}}
+{{- end -}}
+{{- if $excluded -}}
+{{- $_ := set $mergedFilter "excluded" $excluded -}}
+{{- end -}}
+{{- if $mergedFilter -}}
+{{- $_ := set (index $merged "params") "serverFilter" $mergedFilter -}}
+{{- else -}}
+{{- $_ := unset (index $merged "params") "serverFilter" -}}
+{{- end -}}
+{{- toYaml $merged -}}
+{{- end -}}
+
+{{/*
 Render server selector matchExpressions from a serverFilters object.
 Expected input:
   dict "serverFilters" (dict "included" (list ...) "excluded" (list ...)) "labelKey" $.Values.labelKeys.serverName
@@ -164,13 +229,26 @@ Usage:
   {{- $types := include "metal-settings.effectiveRolloutTypes" $root | fromYaml }}
 */}}
 {{- define "metal-settings.effectiveRolloutTypes" -}}
+{{- $root := . -}}
 {{- $override := .Values.rollouts | default dict -}}
 {{- $overrideTypes := $override.types | default dict -}}
+{{- $types := .Values.defaultRollouts.types -}}
 {{- if gt (len $overrideTypes) 0 -}}
-{{- toYaml $overrideTypes -}}
-{{- else -}}
-{{- toYaml .Values.defaultRollouts.types -}}
+{{- $types = $overrideTypes -}}
 {{- end -}}
+{{/* rules[].overrides is shaped like parameters: - every vendor/model it names must exist there. */}}
+{{- range $clusterType, $rules := $types -}}
+{{- range $ruleIndex, $rule := $rules -}}
+{{- range $vendor, $models := ($rule.overrides | default dict) -}}
+{{- range $model, $_ := $models -}}
+{{- if not (hasKey (dig $vendor dict $root.Values.parameters) $model) -}}
+{{- fail (printf "metal-settings: rollouts.types.%s[%d].overrides.%s.%s does not match any parameters.<vendor>.<model>" $clusterType $ruleIndex $vendor $model) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- toYaml $types -}}
 {{- end -}}
 
 {{/*
@@ -239,7 +317,7 @@ Usage:
 {{- $excludeModelMatch := and $exclude (or (eq (len $excludeModels) 0) (has $model $excludeModels)) -}}
 {{- $excludeIsBlanket := and $excludeModelMatch (eq (len $excludeResources) 0) (eq (len $excludeServers) 0) -}}
 {{- if and $includeMatch (not $excludeIsBlanket) -}}
-{{- $matched = append $matched (dict "workflow" .workflow "include" $include "exclude" $exclude) -}}
+{{- $matched = append $matched (dict "workflow" .workflow "include" $include "exclude" $exclude "overrides" (.overrides | default dict)) -}}
 {{- end -}}
 {{- end -}}
 {{- if eq (len $matched) 0 -}}
@@ -403,6 +481,21 @@ Usage:
 {{- $excludeServers = dig "servers" list $ruleExclude -}}
 {{- end -}}
 {{- $ruleResult := dict -}}
+{{/* Rule-scoped parameters overlay (rules[].overrides, same shape as parameters:) - see metal-settings.effectiveRolloutTypes. */}}
+{{- $ruleOverlay := dig $vendor $model dict ($matchedRule.overrides | default dict) -}}
+{{- $ruleBase := deepCopy $base -}}
+{{/* A settings entry may be a bare file name; a map override merges into it as {settingsFileName: <name>}. */}}
+{{- range $domain, $overlayDomain := $ruleOverlay -}}
+{{- if kindIs "map" $overlayDomain -}}
+{{- range $settingsKey, $overlayEntry := (dig "settings" dict $overlayDomain) -}}
+{{- $baseEntry := dig $domain "settings" $settingsKey "" $ruleBase -}}
+{{- if and (kindIs "map" $overlayEntry) $baseEntry (not (kindIs "map" $baseEntry)) -}}
+{{- $_ := set (index (index $ruleBase $domain) "settings") $settingsKey (dict "settingsFileName" $baseEntry) -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- end -}}
+{{- $ruleBase = mergeOverwrite $ruleBase (deepCopy $ruleOverlay) -}}
 {{- $prevConditionType := "" -}}
 {{- $orderedWorkflow := dict -}}
 {{- range $stepName, $stepDef := $workflow -}}
@@ -450,7 +543,7 @@ owns just those servers for this model+kind).
 {{- fail (printf "metal-settings: Workflow step %q (kind %q) defines none of settingsKey/versionKey/paramsKey - every step must declare exactly one so its domain can be derived" $name $kind) -}}
 {{- end -}}
 {{- $domain := index (splitList "." $domainKey) 0 -}}
-{{- $data := dig $domain dict $base -}}
+{{- $data := dig $domain dict $ruleBase -}}
 {{- $domainEnabled := true -}}
 {{- if hasKey $data "enabled" -}}
 {{- $domainEnabled = $data.enabled -}}
@@ -536,6 +629,8 @@ owns just those servers for this model+kind).
 {{- $paramsKeyPresent := or (not $paramsKey) $rawParamsExists -}}
 {{- $hasData := and (gt (len $data) 0) $domainEnabled $settingsEnabled $versionEnabled $rawParamsEnabled $settingsKeyPresent $versionKeyPresent $paramsKeyPresent -}}
 {{- $conditionType := printf "metal.cloud.sap/step%d-%s-done" $order $renderName -}}
+{{/* An entry-level setMetadataName (settings/versions/params entry, typically in a rule's overrides) wins over the step's. */}}
+{{- $entryName := coalesce (dig "setMetadataName" "" (ternary $settingsRaw dict (kindIs "map" $settingsRaw))) (dig "setMetadataName" "" $versionRaw) (dig "setMetadataName" "" $rawParams) -}}
 {{/*
 Per-step manual overrides (completionConditionTypeOverride/readinessGatesOverride/setMetadataName)
 live EXCLUSIVELY on the Workflow step definition ($stepDef) - never in parameters: (which is pure
@@ -589,6 +684,9 @@ anything it could express a second rule already covers.
 {{- if hasKey $stepDef "setMetadataName" -}}
 {{- $_ := set $params "setMetadataName" $stepDef.setMetadataName -}}
 {{- end -}}
+{{- if $entryName -}}
+{{- $_ := set $params "setMetadataName" $entryName -}}
+{{- end -}}
 {{- if $gatesEnabled -}}
 {{- $_ := set $params "completionConditionType" $finalConditionType -}}
 {{- if $hasReadinessGatesOverride -}}
@@ -605,6 +703,14 @@ anything it could express a second rule already covers.
 {{- fail (printf "metal-settings: Workflow has multiple step keys that normalize to %q" $renderName) -}}
 {{- end -}}
 {{- $_ := set $ruleResult $renderName $step -}}
+{{- end -}}
+{{/*
+A step this rule only skips because include.resources doesn't list its kind is still part of the
+Workflow's shape: it keeps advancing the readinessGates cascade, so a rule that renders just ONE
+kind of the shared Workflow gets exactly the same completionConditionType/readinessGates as the
+broad rule rendering that kind (e.g. an include.resources: [BMCVersionSet] rule for one server).
+*/}}
+{{- if and $hasData (or (not $stepSuppressed) (not $includeResourceAllowed)) -}}
 {{- $prevConditionType = $finalConditionType -}}
 {{- end -}}
 {{- $_ := set $result (toString $ruleIndex) $ruleResult -}}

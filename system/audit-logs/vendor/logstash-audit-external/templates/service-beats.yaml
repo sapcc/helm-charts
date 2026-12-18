@@ -9,6 +9,13 @@ spec:
   ports:
   - port: {{ .Values.beats.port }}
     protocol: TCP
+{{- if .Values.beats.tls.enabled }}
+    # A Service with two ports needs port names.
+    name: beats
+  - port: {{ .Values.beats.tls.port }}
+    protocol: TCP
+    name: beats-tls
+{{- end }}
   selector:
     component: logstash-audit-external
 {{- end }}

@@ -36,6 +36,17 @@ share_service_concurrency: 10
 pyreloader_enabled: false
 
 coordinationBackend: 'file'
+# when using etcd as coordination backend, service name is etcd.name + "-client" in "ini_sections.coordination" helper
+etcd:
+  name: manila-etcd
+  port: 2379
+
+# Namespace where neutron runs, used to build its internal endpoint host.
+# Default monsoon3 so manila can move to its own namespace while neutron
+# stays put. (Keystone's auth_url comes from utils' keystone_api_url_internal
+# helper — see utils.keystone_api.internal for overrides.)
+neutronNamespace: monsoon3
+
 rpc_workers: 1
 wsgi_processes: 8
 
@@ -178,7 +189,7 @@ mysql_metrics:
         FROM shares
         JOIN share_instances ON shares.id=share_instances.share_id
         LEFT OUTER JOIN availability_zones ON share_instances.availability_zone_id=availability_zones.id
-        LEFT OUTER JOIN share_metadata ON shares.id=share_metadata.share_id AND share_metadata.key='snapmirror'
+        LEFT OUTER JOIN share_metadata ON shares.id=share_metadata.share_id AND share_metadata.key='snapmirror' AND share_metadata.deleted = 0
         WHERE share_instances.deleted = 'False'
         AND share_instances.replica_state='active'
         GROUP BY

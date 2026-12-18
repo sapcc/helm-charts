@@ -2,7 +2,7 @@ apiVersion: apiextensions.k8s.io/v1
 kind: CustomResourceDefinition
 metadata:
   annotations:
-    controller-gen.kubebuilder.io/version: v0.19.0
+    controller-gen.kubebuilder.io/version: v0.21.0
   labels:
     cluster.x-k8s.io/v1beta2: v1alpha1
     clusterctl.cluster.x-k8s.io: ""
@@ -126,6 +126,38 @@ spec:
                       type: object
                   type: object
                   x-kubernetes-map-type: atomic
+                tolerations:
+                  description: |-
+                    Tolerations allow the resulting ServerClaim to bind to a Server with
+                    matching taints.
+                  items:
+                    description: |-
+                      Toleration allows a ServerClaim to tolerate taints on a Server so that
+                      the claim can be bound to a server that would otherwise be restricted.
+                    properties:
+                      effect:
+                        description: Effect indicates the taint effect to tolerate.
+                        enum:
+                          - NoBind
+                          - Evict
+                        type: string
+                      key:
+                        description: Key is the taint key that the toleration applies to.
+                        minLength: 1
+                        type: string
+                      operator:
+                        description: Operator represents the key's relationship to the value.
+                        enum:
+                          - Equal
+                          - Exists
+                        type: string
+                      value:
+                        description: Value is the taint value the toleration matches to.
+                        type: string
+                    required:
+                      - key
+                    type: object
+                  type: array
               required:
                 - image
               type: object

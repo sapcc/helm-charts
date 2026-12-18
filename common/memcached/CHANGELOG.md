@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.20 - 2026/12/14
+
+* memcached [version](https://github.com/memcached/memcached/wiki/ReleaseNotes1647) bumped to `1.6.47-alpine3.25`, includes [1.6.46 fixes](https://github.com/memcached/memcached/wiki/ReleaseNotes1646)
+* memcached-exporter [version](https://github.com/prometheus/memcached_exporter/releases/tag/v0.18.0) bumped to `v0.18.0`
+* chart version bumped
+
 ## v0.6.19 - 2026/08/21
 
 * memcached [version](https://github.com/memcached/memcached/wiki/ReleaseNotes1645) bumped to `1.6.45-alpine3.24`

@@ -8,7 +8,7 @@
 {{- $knownKinds := include "metal-settings.knownKinds" . | fromYamlArray }}
 {{- $firmwareHost := $.Values.firmwareRepo.hostOverride | default (printf "%s.%s.%s" $.Values.firmwareRepo.host $.Values.global.region $.Values.global.tld) }}
 {{- $effectiveTypes := include "metal-settings.effectiveRolloutTypes" $ | fromYaml }}
-{{- $reservedVendorKeys := list "enabled" "rollouts" }}
+{{- $reservedVendorKeys := list "enabled" "rollouts" "activeDirectory" }}
 {{- range $vendor, $vendorParams := .Values.parameters }}
 {{- range $modelKey, $modelParams := $vendorParams }}
 {{- if not (has $modelKey $reservedVendorKeys) }}
@@ -114,7 +114,7 @@ apiVersion: {{ $.Values.crdVersionControl.apiVersions.firmwareUpdateSet }}
 kind: FirmwareUpdateSet
 metadata:
   name: {{ $resourceName }}
-  namespace: {{ $.Values.clusterConfig.managedNamespace }}
+  namespace: {{ $.Values.crdVersionControl.features.firmware.namespace }}
 spec:
   serverSelector:
     matchLabels:

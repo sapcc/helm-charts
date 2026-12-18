@@ -39,8 +39,8 @@ spec:
           annotations:
             description: "Audit Logs are not indexed correctly"
             summary: "Check `*deadletter*` index for the reason"
-    {{- if .Values.octobus_query_exporter.auditSources }}
-    {{- range .Values.octobus_query_exporter.auditSources }}
+    {{- if .Values.auditSources }}
+    {{- range .Values.auditSources }}
     {{- $name := .name }}
     {{- if contains "-" $name }}
     {{- $name = replace "-" "_" $name }}
@@ -54,7 +54,7 @@ spec:
             service: "logs"
             support_group: "observability"
             meta: "Audit events for {{ .name }} missing"
-            persesDashboard: "https://perses.{{ .Values.global.region }}.{{ .Values.global.tld }}/projects/observability/dashboards/audit-logs-shipping"
+            persesDashboard: "https://perses.{{ $.Values.global.region }}.{{ $.Values.global.tld }}/projects/observability/dashboards/audit-logs-shipping"
             playbook: 'docs/support/playbook/opensearch/octobus/audit-source-missing/#audit-events-missing'
           annotations:
             description: "There have been no logs for {{ .name }} in the last {{ .interval }}"
@@ -76,7 +76,7 @@ spec:
             service: "logs"
             support_group: "observability"
             meta: "Audit events for {{ .name }} missing"
-            persesDashboard: "https://perses.{{ .Values.global.region }}.{{ .Values.global.tld }}/projects/observability/dashboards/audit-logs-shipping"
+            persesDashboard: "https://perses.{{ $.Values.global.region }}.{{ $.Values.global.tld }}/projects/observability/dashboards/audit-logs-shipping"
             playbook: 'docs/support/playbook/opensearch/octobus/audit-source-missing/#audit-events-missing'
           annotations:
             description: "There have been no logs for {{ .name }} in the last {{ .interval }}"
