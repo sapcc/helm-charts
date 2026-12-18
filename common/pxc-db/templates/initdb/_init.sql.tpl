@@ -7,7 +7,7 @@ CREATE DATABASE IF NOT EXISTS {{ . }};
 {{- end }}
 
 {{- range $username, $values := .Values.users }}
-    {{- $username := default $username $values.name }}
+    {{- $username := required (printf "users.%s.name must be set, the database user is created or dropped under this name" $username) $values.name }}
     {{- if (and (hasKey $values "enabled") (eq (typeOf $values.enabled) "bool") (eq $values.enabled false)) }}
 -- Dropping user {{ include "pxc-db.resolve_secret_squote" $username }} as it is disabled
 DROP USER IF EXISTS {{ include "pxc-db.resolve_secret_squote" $username }}@'%';
