@@ -114,8 +114,21 @@ spec:
       password: {{ $disco_seed.password }}
       role_assignments:
       {{- range $role_assignment := $disco_seed.role_assignments }}
-      - domain: {{ $role_assignment.domain }}
-        project: {{ $role_assignment.project }}
+      {{- if $role_assignment.domain }}
+      {{- if $role_assignment.project }}
+      {{- /* both domain and project are set, so we need to combine them into a single project string */}}
+      - project: "{{ $role_assignment.project }}@{{ $role_assignment.domain }}"
+      {{- else }}
+      {{- /* only domain is set, so we can use it directly */}}
+      - domain: "{{ $role_assignment.domain }}"
+      {{- end }}
+      {{- else if $role_assignment.project }}
+      {{- /* only project is set, so we can use it directly */}}
+      - project: "{{ $role_assignment.project }}"
+      {{- else }}
+      {{- /* neither domain nor project is set, bail out */}}
+      {{- fail (printf "Role assignment for user %s must specify a domain, a project, or both" $disco_seed.name) }}
+      {{- end }}
         role: {{ $role_assignment.role }}
       {{- end }}
     {{- end }}
