@@ -6,12 +6,13 @@ ordinary Kubernetes Jobs and `kubernetes-entrypoint` dependency checks.
 
 ## Jobs
 
-- **`job-bootstrap`** runs native and extension bootstrap once the database and
-  cache Services are ready. It does not wait for other Jobs.
 - **`db-expansion`** runs full `db_sync` on installation and
   `db_sync --expand` on upgrade, once the database Service is ready.
+- **`job-bootstrap`** runs native and extension bootstrap after `db-expansion`
+  completes and the database and cache Services are ready.
 - **`job-creds-migrate`** re-encrypts credentials with the current primary key
-  in a separate Job, once the database Service is ready.
+  in a separate Job, after `db-expansion` completes and the database Service is
+  ready.
 - **`db-contraction`** runs after expansion on upgrades. It waits for
   bootstrap and credential migration. Its `kubernetes-entrypoint` init container
   also waits for the target API Deployment to converge and the repair CronJob
@@ -48,13 +49,11 @@ a full synchronization and does not need a separate contraction Job.
 ```mermaid
 flowchart TD
     DB[Database] --> MIG[db-expansion]
-    DB --> BOOT[job-bootstrap]
+    MIG --> BOOT[job-bootstrap]
     CACHE[Memcached] --> BOOT
-    DB --> CREDS[job-creds-migrate]
+    MIG --> CREDS[job-creds-migrate]
     BOOT --> API[API]
-    MIG --> API
     BOOT --> REPAIR[repair-assignments Job]
-    MIG --> REPAIR
 ```
 
 ### Upgrade
@@ -62,13 +61,11 @@ flowchart TD
 ```mermaid
 flowchart TD
     DB[Database] --> MIG[db-expansion]
-    DB --> BOOT[job-bootstrap]
+    MIG --> BOOT[job-bootstrap]
     CACHE[Memcached] --> BOOT
-    DB --> CREDS[job-creds-migrate]
+    MIG --> CREDS[job-creds-migrate]
     BOOT --> API[API]
-    MIG --> API
     BOOT --> REPAIR[repair-assignments Job]
-    MIG --> REPAIR
     BOOT --> CONTRACT[db-contraction]
     CREDS --> CONTRACT
     API -.-> CONTRACT

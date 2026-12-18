@@ -36,7 +36,7 @@ spec:
       restartPolicy: OnFailure
       {{- include "utils.proxysql.job_pod_settings" . | indent 6 }}
       initContainers:
-      {{- tuple . (dict "SERVICE" (include "keystone.service_dependencies" .)) | include "keystone.kubernetes_entrypoint_init_container" | indent 6 }}
+      {{- tuple . (dict "SERVICE" (include "keystone.service_dependencies" .) "JOBS" (tuple . "db-expansion" | include "job_name")) | include "keystone.kubernetes_entrypoint_init_container" | indent 6 }}
       {{- if .Values.proxysql.native_sidecar }}
       {{- include "utils.proxysql.container" . | indent 6 }}
       {{- end }}
