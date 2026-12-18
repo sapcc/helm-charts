@@ -9,6 +9,7 @@ server:
 
     so-reuseport: yes
     access-control: 0.0.0.0/0 allow
+    access-control: ::/0 allow
 
     do-ip4: yes
     do-ip6: yes
