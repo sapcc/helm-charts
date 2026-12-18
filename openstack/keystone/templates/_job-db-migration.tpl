@@ -41,6 +41,9 @@ spec:
       {{- $dependencies := dict "SERVICE" (include "keystone.db_service" .) }}
       {{- if eq $phase "contract" }}
         {{- $_ := set $dependencies "JOBS" (printf "%s,%s" (include "keystone.job_dependencies" .) (tuple . "job-creds-migrate" | include "job_name")) }}
+        {{- $labels := include "keystone.upgrade_labels" . | fromYaml }}
+        {{- $_ := set $dependencies "DEPLOYMENT_JSON" (list (dict "name" (printf "%s-api" .Release.Name) "labels" $labels) | toJson) }}
+        {{- $_ := set $dependencies "CRONJOB_JSON" (list (dict "name" (printf "%s-repair-assignments" .Release.Name) "labels" $labels) | toJson) }}
       {{- end }}
       {{- tuple . $dependencies | include "keystone.kubernetes_entrypoint_init_container" | indent 6 }}
       {{- if .Values.proxysql.native_sidecar }}
@@ -55,9 +58,6 @@ spec:
             - /scripts/db-migration.sh
             - {{ $phase }}
           env:
-            {{- if eq $phase "contract" }}
-            {{- include "keystone.rollout_env" . | nindent 12 }}
-            {{- end }}
             {{- if .Values.sentry.enabled }}
             - name: SENTRY_DSN
             {{- if .Values.sentry.dsn }}

@@ -33,12 +33,7 @@ case "$phase" in
         "${manage[@]}" db_sync --expand || status=$?
         ;;
     contract)
-        # A ready Service can still route to old replicas. Recheck the target
-        # rollout immediately before the destructive schema step.
-        python3 /scripts/rollout-check.py || status=$?
-        if [[ "$status" == 0 ]]; then
-            "${manage[@]}" db_sync --contract || status=$?
-        fi
+        "${manage[@]}" db_sync --contract || status=$?
         ;;
     *)
         echo "Unknown database migration phase: $phase" >&2
