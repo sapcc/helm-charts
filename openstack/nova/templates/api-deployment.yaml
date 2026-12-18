@@ -45,7 +45,7 @@ spec:
       {{- if .Values.rbac.enabled }}
       serviceAccountName: {{ .Release.Name }}
       {{- end }}
-      terminationGracePeriodSeconds: {{ .Values.defaults.default.graceful_shutdown_timeout | add 5 }}
+      terminationGracePeriodSeconds: {{ include "nova.helpers.api_termination_grace_period_seconds" . }}
       {{- tuple . (dict "name" "nova-api") | include "utils.topology.constraints" | indent 6 }}
       {{- if .Values.pod.debug.api }}
       securityContext:
