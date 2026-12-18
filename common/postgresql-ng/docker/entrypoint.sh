@@ -85,6 +85,14 @@ if [[ $(id -u) == 0 ]]; then
   touch /postgres-password
   chown postgres:postgres /postgres-password
 
+  # socket directory (shared with the secrets-reloader sidecar); the server does not create it
+  install -d -m 0755 -o postgres -g postgres /var/run/postgresql
+
+  # fsGroup (TLS) makes the kubelet set the setgid bit; PostgreSQL requires exactly 0700/0750
+  for d in /data/postgresql/*/; do
+    chmod 0700 "${d%/}"
+  done
+
   exec gosu postgres "$0" "$@"
 fi
 
@@ -198,9 +206,8 @@ for data in $(find /var/lib/postgresql/ -mindepth 1 -maxdepth 1 -type d -not -na
   break
 done
 
-# restore standard pg_hba.conf and reload the config into postgres
-cp /usr/local/share/pg_hba.conf "$PGDATA/pg_hba.conf"
-echo -e "host  all  all  all  $PGAUTHMETHOD\n" >>"$PGDATA/pg_hba.conf"
+# install the complete HBA file rendered by the chart
+cp "$PG_HBA_FILE" "$PGDATA/pg_hba.conf"
 # update postgres.conf
 cp /etc/postgresql/postgresql.conf "$PGDATA/postgresql.conf"
 start_postgres

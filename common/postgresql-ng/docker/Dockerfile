@@ -21,6 +21,8 @@ RUN apt-get --update upgrade -y \
     locales \
     # contains script to add apt.postgresql.org and pg_conftool \
     postgresql-common \
+    # watch secret volume updates (secret-sync.sh sidecar) \
+    inotify-tools \
   && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
   && pg_conftool /etc/postgresql-common/createcluster.conf set create_main_cluster false \
   && apt-get install --no-install-recommends -y \
@@ -37,7 +39,6 @@ RUN apt-get --update upgrade -y \
   && localedef -i en_US -c -f UTF-8 -A /usr/share/locale/locale.alias en_US.UTF-8 \
   && mkdir -p /sql-on-startup.d /var/lib/postgresql
 
-COPY ./pg_hba.conf /usr/local/share/
 COPY ./entrypoint.sh /usr/local/bin/
 
 ENV LANG en_US.utf8

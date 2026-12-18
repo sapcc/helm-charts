@@ -1,3 +1,4 @@
+{{- include "postgresql-ng.tls.validate" . -}}
 {{- $userNames := keys .Values.users | sortAlpha }}
 {{- if .Values.persistence.createBackupUser }}
   {{- $userNames = append $userNames "backup" }}
@@ -56,6 +57,11 @@ spec:
       priorityClassName: {{ .Values.priorityClassName | quote }}
       {{- end }}
 
+      {{- if or .Values.tls.enabled .Values.global.postgresTLS.enabled }}
+      securityContext:
+        fsGroup: 102
+      {{- end }}
+
       initContainers:
       - name: generate-secrets
         image: "{{ include "postgresql-ng.shared-app-images.ref" (tuple . "alpine-kubectl" "latest") }}"
@@ -101,10 +107,8 @@ spec:
           value: {{ include "postgresql-ng.shared-preload-libraries" . | quote }}
         - name: PGAUTHMETHOD
           value: "scram-sha-256"
-        - name: POD_IP
-          valueFrom:
-            fieldRef:
-              fieldPath: status.podIP
+        - name: PG_HBA_FILE
+          value: /etc/postgresql/pg_hba.conf
         {{- range $user := $userNames }}
         {{- $settings := index $.Values.users $user | default (dict) }}
         - name: USER_PASSWORD_{{ $user | replace "-" "_" }}
@@ -128,7 +132,7 @@ spec:
             - bash
             - -c
             # We need to become live and ready in startup to be able to create a backup
-            - "[[ -e /tmp/in-init ]] || exec pg_isready --host $POD_IP --timeout {{ .Values.probe_timeout_secs }}"
+            - "[[ -e /tmp/in-init ]] || exec pg_isready --host 127.0.0.1 --timeout {{ .Values.probe_timeout_secs }}"
           initialDelaySeconds: 120
           timeoutSeconds: {{ .Values.probe_timeout_secs }}
           failureThreshold: {{ .Values.probe_failure_threshold }}
@@ -138,7 +142,7 @@ spec:
             - bash
             - -c
             # We need to become live and ready in startup to be able to create a backup
-            - "[[ -e /tmp/in-init ]] || exec pg_isready --host $POD_IP --timeout {{ .Values.probe_timeout_secs }}"
+            - "[[ -e /tmp/in-init ]] || exec pg_isready --host 127.0.0.1 --timeout {{ .Values.probe_timeout_secs }}"
           initialDelaySeconds: 5
           timeoutSeconds: {{ .Values.probe_timeout_secs }}
         resources:
@@ -153,10 +157,54 @@ spec:
           mountPath: /etc/postgresql
         - name: sql-on-startup
           mountPath: /sql-on-startup.d
+        {{- if or .Values.tls.enabled .Values.global.postgresTLS.enabled }}
+        - name: tls-server
+          mountPath: /var/run/postgresql-tls
+          readOnly: true
+        - name: postgres-socket
+          mountPath: /var/run/postgresql
+        {{- end }}
         {{- if .Values.sharedMemoryLimit }}
         - name: dev-shm
           mountPath: /dev/shm
         {{- end }}
+      {{- if or .Values.tls.enabled .Values.global.postgresTLS.enabled }}
+      - name: secrets-reloader
+        image: "{{ include "preferredRegistry" . }}/postgres-ng:{{ .Values.imageTag }}"
+        imagePullPolicy: "IfNotPresent"
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 65534
+          runAsGroup: 65534
+          allowPrivilegeEscalation: false
+          readOnlyRootFilesystem: true
+          seccompProfile:
+            type: RuntimeDefault
+        env:
+        - name: HOME
+          value: /tmp
+        - name: PGBIN
+          value: "/usr/lib/postgresql/{{ .Values.postgresVersion }}/bin"
+        - name: POLL_INTERVAL
+          value: {{ .Values.tls.reloader.pollInterval | quote }}
+        command: [ bash, -c, {{ .Files.Get "bin/secret-sync.sh" | quote }} ]
+        volumeMounts:
+        - name: tls-server
+          mountPath: /tls-server
+          readOnly: true
+        - name: postgres-socket
+          mountPath: /var/run/postgresql
+        - name: tmp
+          mountPath: /tmp
+        {{- range $user := $userNames }}
+        - name: pguser-{{ $user }}
+          mountPath: /pguser/{{ $user }}
+          readOnly: true
+        {{- end }}
+        {{- with .Values.tls.reloader.resources }}
+        resources: {{ toYaml . | nindent 10 }}
+        {{- end }}
+      {{- end }}
       {{- if .Values.crontab }}
       - name: cron
         image: "{{ include "postgresql-ng.shared-app-images.ref" (tuple . "alpine-psql" "latest") }}"
@@ -201,4 +249,33 @@ spec:
         emptyDir:
           medium: Memory
           sizeLimit: {{ .Values.sharedMemoryLimit }}
+      {{- end }}
+      {{- if or .Values.tls.enabled .Values.global.postgresTLS.enabled }}
+      - name: tls-server
+        secret:
+          secretName: {{ include "postgresql-ng.tls.server.secretName" . }}
+          defaultMode: 0640
+      - name: postgres-socket
+        emptyDir: {}
+      - name: tmp
+        emptyDir: {}
+      {{- range $user := $userNames }}
+      {{- $settings := index $.Values.users $user | default (dict) }}
+      - name: pguser-{{ $user }}
+        secret:
+          {{- if and (hasKey $settings "secretName") (hasKey $settings "secretKey") }}
+          secretName: {{ $settings.secretName }}
+          defaultMode: 0440
+          items:
+          - key: {{ $settings.secretKey | quote }}
+            path: password
+          {{- else }}
+          secretName: {{ $.Release.Name }}-pguser-{{ $user }}
+          optional: true
+          defaultMode: 0440
+          items:
+          - key: postgres-password
+            path: password
+          {{- end }}
+      {{- end }}
       {{- end }}
