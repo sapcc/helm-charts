@@ -5,6 +5,7 @@
 mr-{{ $kind }}-{{ $name }}
 {{- end }}
 
+{{- if .Values.managedResources.enabled }}
 {{- range $path, $_ := .Files.Glob "managedresources/*.yaml" }}
 {{- range $_, $doc := (tpl ($.Files.Get $path) $ | splitList "---\n") }}
 {{- $obj := $doc | fromYaml }}
@@ -30,5 +31,6 @@ metadata:
 type: Opaque
 data:
   objects.yaml: {{ $doc | b64enc }}
+{{- end }}
 {{- end }}
 {{- end }}
