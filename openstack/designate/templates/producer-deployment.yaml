@@ -79,7 +79,7 @@ spec:
               - python3
               - /container.init/health-probe.py
               - --config-file
-              - /etc/designate/secrets.conf
+              - /etc/designate/designate.conf.d/secrets.conf
               - --service-name
               - producer
               - --liveness-probe
@@ -89,21 +89,24 @@ spec:
           volumeMounts:
             - mountPath: /designate-etc
               name: designate-etc
+            - mountPath: /etc/designate/designate.conf.d
+              name: designate-etc-confd
             - mountPath: /container.init
               name: container-init
             {{- include "utils.trust_bundle.volume_mount" . | indent 12 }}
             {{- include "utils.coordination.volume_mount" . | indent 12 }}
       volumes:
+        - name: designate-etc-confd
+          secret:
+              secretName: {{ .Release.Name }}-secrets
+              items:
+                - key: secrets.conf
+                  path: secrets.conf
         - name: designate-etc
           projected:
             sources:
             - configMap:
                 name: designate-etc
-            - secret:
-                name: {{ .Release.Name }}-secrets
-                items:
-                  - key: secrets.conf
-                    path: secrets.conf
             - secret:
                 name: {{ .Release.Name }}-secrets-rndc
                 items:
