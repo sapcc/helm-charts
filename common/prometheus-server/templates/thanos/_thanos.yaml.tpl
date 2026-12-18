@@ -8,7 +8,7 @@ config:
   password: "{{ required "$root.Values.thanosSeeds.swiftStorageConfig.password missing" $root.Values.thanosSeeds.swiftStorageConfig.password }}"
   project_name: {{ include "thanos.projectName" $root }}
   project_domain_name: {{ include "thanos.projectDomainName" $root }}
-  region_name: {{ required "$root.Values.global.region missing" $root.Values.global.region }}
+  region_name: {{ required "$root.Values.global.region missing" ($root.Values.thanosSeeds.swiftStorageConfig.regionName | default $root.Values.global.region) }}
   container_name: {{ include "swift.containerName" (list $name $root) }}
   {{ if $root.Values.thanosSeeds.swiftStorageConfig.projectDomainName }}
   project_domain_name: {{ $root.Values.thanosSeeds.swiftStorageConfig.projectDomainName | quote }}
