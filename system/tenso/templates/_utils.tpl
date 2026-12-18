@@ -59,12 +59,16 @@
     helm-deployment-from-concourse.v1 -> helm-deployment-to-swift.v1,
     terraform-deployment-from-concourse.v1 -> terraform-deployment-to-swift.v1,
     infra-workflow-from-awx.v1 -> infra-workflow-to-swift.v1,
+    helm-deployment-from-greenhouse-plugin.v1 -> helm-deployment-to-swift.v1,
+    svm-migration-from-mcp.v1 -> svm-migration-to-swift.v1,
     {{- if .Values.tenso.servicenow.secrets }}
     helm-deployment-from-concourse.v1 -> helm-deployment-to-servicenow.v1,
     terraform-deployment-from-concourse.v1 -> terraform-deployment-to-servicenow.v1,
     infra-workflow-from-awx.v1 -> infra-workflow-to-servicenow.v1,
     active-directory-deployment-from-concourse.v1 -> active-directory-deployment-to-servicenow.v1,
     active-directory-deployment-from-concourse.v2 -> active-directory-deployment-to-servicenow.v1,
+    helm-deployment-from-greenhouse-plugin.v1 -> helm-deployment-to-servicenow.v1,
+    svm-migration-from-mcp.v1 -> svm-migration-to-servicenow.v1,
     {{- end }}
 {{- if .Values.tenso.servicenow.secrets }}
 - name:  TENSO_SERVICENOW_MAPPING_CONFIG_PATH
@@ -72,6 +76,8 @@
 - name:  TENSO_TERRAFORM_DEPLOYMENT_SWIFT_CONTAINER
   value: tenso-terraform-deployment-events
 {{- end }}
+- name: TENSO_SVM_MIGRATION_SWIFT_CONTAINER
+  value: tenso-svm-migration-events
 - name:  TENSO_WORKER_LISTEN_ADDRESS
   value: ':80'
 - name: TENSO_HELM_DEPLOYMENT_CLUSTER_REGEX
