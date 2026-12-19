@@ -12,6 +12,7 @@ metadata:
     system: openstack
     component: keystone
     type: api
+    {{- include "keystone.upgrade_labels" . | nindent 4 }}
   annotations:
     secret.reloader.stakater.com/reload: {{ include "keystone.reloader.secrets" (dict "ctx" .) | quote }}
     {{- if .Values.federation.saml.enabled }}
@@ -43,6 +44,7 @@ spec:
         alert-tier: os
         alert-service: keystone
         app: keystone
+        {{- include "keystone.upgrade_labels" . | nindent 8 }}
         {{- if (include "keystone.tls.serving" .) }}
         # Marks pods that actually listen on :443 so the public TLS Service
         # (which selects on this) never routes to old non-TLS pods still

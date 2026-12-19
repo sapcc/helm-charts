@@ -66,10 +66,13 @@ app.kubernetes.io/managed-by: {{ .Release.Service }}
 {{- end }}
 
 {{- define "keystone.job_dependencies" }}
-  {{- if or .Release.IsInstall .Values.run_db_migration }}
-    {{- printf "%s," (tuple . "job-migration" | include "job_name") }}
-  {{- end }}
+  {{- printf "%s," (tuple . "db-expansion" | include "job_name") }}
   {{- tuple . "job-bootstrap" | include "job_name" }}
+{{- end }}
+
+{{- define "keystone.upgrade_labels" }}
+cloud.sap/keystone-release: {{ .Release.Name | quote }}
+cloud.sap/keystone-revision: {{ .Release.Revision | quote }}
 {{- end }}
 
 {{/*
@@ -94,7 +97,7 @@ Empty values are skipped so callers may pass "" for optional dependencies.
   {{- range $k, $v := $params }}
   {{- if $v }}
   - name: DEPENDENCY_{{ $k | upper }}
-    value: {{ $v }}
+    value: {{ $v | quote }}
   {{- end }}
   {{- end }}
 {{- end }}
