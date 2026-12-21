@@ -83,7 +83,7 @@ spec:
               - python3
               - /container.init/health-probe.py
               - --config-file
-              - /etc/designate/secrets.conf
+              - /etc/designate/designate.conf.d/secrets.conf
               - --config-file
               - /etc/designate/hostname.conf
               - --service-name
@@ -98,7 +98,7 @@ spec:
               - python3
               - /container.init/health-probe.py
               - --config-file
-              - /etc/designate/secrets.conf
+              - /etc/designate/designate.conf.d/secrets.conf
               - --config-file
               - /etc/designate/hostname.conf
               - --service-name
@@ -109,6 +109,8 @@ spec:
           volumeMounts:
             - mountPath: /designate-etc
               name: designate-etc
+            - mountPath: /etc/designate/designate.conf.d
+              name: designate-etc-confd
             - mountPath: /container.init
               name: container-init
             {{- include "utils.proxysql.volume_mount" . | indent 12 }}
@@ -121,6 +123,12 @@ spec:
         {{- end }}
         {{- include "jaeger_agent_sidecar" . | indent 8 }}
       volumes:
+        - name: designate-etc-confd
+          secret:
+            secretName: {{ .Release.Name }}-secrets
+            items:
+              - key: secrets.conf
+                path: secrets.conf
         - name: designate-etc
           projected:
             sources:
@@ -129,8 +137,6 @@ spec:
             - secret:
                 name: {{ .Release.Name }}-secrets
                 items:
-                  - key: secrets.conf
-                    path: secrets.conf
                   - key: pools.yaml
                     path: pools.yaml
             - secret:
