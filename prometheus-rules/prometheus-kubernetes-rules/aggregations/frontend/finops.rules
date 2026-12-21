@@ -1,0 +1,10 @@
+# vim: set ft=yaml:
+groups:
+  - name: finops
+    rules:
+      # Pre-aggregates the provisioned instance count per hypervisor architecture and
+      # management unit. finops_provisioned_instances has no mgmt_unit_name label, so it is
+      # taken from finops_project_info (exactly one series per project_id) via a join.
+      # Doing the join here avoids repeating it in every dashboard query.
+      - record: by_mgmt_unit:finops_provisioned_instances
+        expr: 'sum by (hypervisor_arch, mgmt_unit_name) (finops_provisioned_instances * on (project_id) group_left (mgmt_unit_name) (finops_project_info))'
