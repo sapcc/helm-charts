@@ -33,4 +33,29 @@ data:
   objects.yaml: {{ $doc | b64enc }}
 {{- end }}
 {{- end }}
+{{- range $path, $_ := .Files.Glob "managedresources-seed/*.yaml" }}
+{{- range $_, $doc := (tpl ($.Files.Get $path) $ | splitList "---\n") }}
+{{- $obj := $doc | fromYaml }}
+{{- if not $obj }}
+{{- continue }}
+{{- end }}
+---
+apiVersion: resources.gardener.cloud/v1alpha1
+kind: ManagedResource
+metadata:
+  name: {{ template "mrname" $obj }}
+spec:
+  class: seed
+  secretRefs:
+  - name: {{ template "mrname" $obj }}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: {{ template "mrname" $obj }}
+type: Opaque
+data:
+  objects.yaml: {{ $doc | b64enc }}
+{{- end }}
+{{- end }}
 {{- end }}
