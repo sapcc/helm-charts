@@ -192,6 +192,7 @@ spec:
   - Ingress
 
 
+
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -216,6 +217,26 @@ spec:
         matchLabels:
           app: kubernetes
           role: apiserver
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-oidc-apps-garden-to-virtual-garden-istio-ingress
+  namespace: garden
+spec:
+  podSelector:
+    matchLabels:
+      oidc-application-controller/component: pod
+  policyTypes:
+  - Egress
+  egress:
+  - ports:
+    - port: 443
+      protocol: TCP
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: virtual-garden-istio-ingress
 
 {{- $namespaces := lookup "v1" "Namespace" "" "" }}
 {{- range $namespaces.items }}
@@ -246,6 +267,28 @@ spec:
         matchLabels:
           app: kubernetes
           role: apiserver
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-oidc-apps-to-virtual-garden-istio-ingress
+  namespace: {{ .metadata.name }}
+  annotations:
+    description: Deployed for each shoot namespace to allow oidc-apps-controller controlled pods to reach the virtual garden kube-apiserver via the istio ingress (external URL).
+spec:
+  podSelector:
+    matchLabels:
+      oidc-application-controller/component: pod
+  policyTypes:
+  - Egress
+  egress:
+  - ports:
+    - port: 443
+      protocol: TCP
+    to:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: virtual-garden-istio-ingress
 {{- end }}
 {{- end }}
 {{- end }}
