@@ -1,0 +1,43 @@
+# Temporary workaround for gardener/gardener#15776 (fixed in gardener/gardener#15777, shipped in Gardener v1.154.0).
+# Remove once all seed clusters run Gardener >= v1.154.0.
+{{- if .Values.garden.managedresources }}
+---
+apiVersion: resources.gardener.cloud/v1alpha1
+kind: ManagedResource
+metadata:
+  name: mr-cr-cc-opentelemetry-operator-gateway-watcher
+spec:
+  class: seed
+  secretRefs:
+  - name: mr-cr-cc-opentelemetry-operator-gateway-watcher
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mr-cr-cc-opentelemetry-operator-gateway-watcher
+type: Opaque
+stringData:
+  objects.yaml: |
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRole
+    metadata:
+      name: cc:opentelemetry-operator:gateway-watcher
+    rules:
+    - apiGroups: ["gateway.networking.k8s.io"]
+      resources: ["httproutes"]
+      verbs: ["get", "list", "watch"]
+    ---
+    apiVersion: rbac.authorization.k8s.io/v1
+    kind: ClusterRoleBinding
+    metadata:
+      name: cc:opentelemetry-operator:gateway-watcher
+    roleRef:
+      apiGroup: rbac.authorization.k8s.io
+      kind: ClusterRole
+      name: cc:opentelemetry-operator:gateway-watcher
+    subjects:
+    - kind: ServiceAccount
+      name: opentelemetry-operator
+      namespace: garden
+{{- end }}
