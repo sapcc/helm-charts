@@ -37,6 +37,8 @@ spec:
           volumeMounts:
             - mountPath: /etc/designate
               name: designate-etc
+            - mountPath: /etc/designate/designate.conf.d
+              name: designate-etc-confd
             - mountPath: /container.init
               name: container-init
       {{- if $proxysql }}
@@ -47,16 +49,17 @@ spec:
         {{- end }}
       {{- end }}
       volumes:
+        - name: designate-etc-confd
+          secret:
+              secretName: {{ .Release.Name }}-secrets
+              items:
+                - key: secrets.conf
+                  path: secrets.conf
         - name: designate-etc
           projected:
             sources:
             - configMap:
                 name: designate-etc
-            - secret:
-                name: {{ .Release.Name }}-secrets
-                items:
-                  - key: secrets.conf
-                    path: secrets.conf
         - name: container-init
           configMap:
             name: designate-bin
