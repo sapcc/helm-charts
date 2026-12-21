@@ -1,4 +1,5 @@
 {{- range $cluster := .Values.clusters }}
+{{- $image := default $.Values.machineTemplate.image $cluster.machineTemplateImage }}
 ---
 apiVersion: cluster.x-k8s.io/v1beta2
 kind: MachineDeployment
@@ -39,7 +40,7 @@ spec:
       infrastructureRef:
         kind: IroncoreMetalMachineTemplate
         apiGroup: infrastructure.cluster.x-k8s.io
-        name: worker-{{ $cluster.name }}-{{ include "cc-runtime-cluster.imageHash" $ }}
+        name: worker-{{ $cluster.name }}-{{ include "cc-runtime-cluster.imageHash" (dict "image" $image) }}
       deletion:
       # to avoid "Node deletion timeout expired, continuing without Node deletion"
       # https://github.com/kubernetes-sigs/cluster-api/pull/5608
