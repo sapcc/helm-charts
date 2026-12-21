@@ -1,13 +1,12 @@
 {{- range $cluster := .Values.clusters }}
-{{- $image := default $.Values.machineTemplate.image $cluster.image }}
 ---
 apiVersion: infrastructure.cluster.x-k8s.io/v1alpha1
 kind: IroncoreMetalMachineTemplate
 metadata:
-  name: controlplane-{{ $cluster.name }}-{{ include "cc-runtime-cluster.imageHash" (dict "image" $image) }}
+  name: controlplane-{{ $cluster.name }}-{{ include "cc-runtime-cluster.imageHash" $ }}
   namespace: {{ $cluster.namespace }}
   labels:
-    cc.sap/template-image-hash: {{ include "cc-runtime-cluster.imageHash" (dict "image" $image) }}
+    cc.sap/template-image-hash: {{ include "cc-runtime-cluster.imageHash" $ }}
 spec:
   template:
     spec:
@@ -15,7 +14,7 @@ spec:
         matchLabels:
           kubernetes.metal.cloud.sap/cluster: {{ $cluster.name }}
           kubernetes.metal.cloud.sap/role: runtime-controlplane
-      image: {{ $image }}
+      image: {{ $.Values.machineTemplate.image }}
       metadata:
 {{ toYaml (default $.Values.machineTemplate.metadata $cluster.machineTemplateMetadata) | indent 8 }}
       ipamConfig:
