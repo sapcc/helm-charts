@@ -50,6 +50,11 @@ methods = {{ if .Values.federation.oidc.enabled }}openid,{{ end }}{{ if .Values.
 url = {{ required "missing global.api.cc_password.url" .Values.global.api.cc_password.url }}
 {{- end }}
 {{- end }}
+{{- if and .Values.doctor .Values.doctor.ignore }}
+
+[cc_doctor]
+ignore = {{ join ", " .Values.doctor.ignore }}
+{{- end }}
 
 [cc_repair_assignments]
 user_tolerance_days = {{ .Values.cron.userToleranceDays }}
