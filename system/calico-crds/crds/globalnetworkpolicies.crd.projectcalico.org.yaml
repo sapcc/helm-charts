@@ -79,10 +79,13 @@ spec:
                             properties:
                               names:
                                 items:
+                                  maxLength: 253
+                                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                                   type: string
                                 type: array
                                 x-kubernetes-list-type: set
                               selector:
+                                maxLength: 1024
                                 type: string
                             type: object
                           services:
@@ -204,10 +207,13 @@ spec:
                             properties:
                               names:
                                 items:
+                                  maxLength: 253
+                                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                                   type: string
                                 type: array
                                 x-kubernetes-list-type: set
                               selector:
+                                maxLength: 1024
                                 type: string
                             type: object
                           services:
@@ -224,19 +230,13 @@ spec:
                     x-kubernetes-validations:
                       - message: rules with HTTP match must have protocol TCP or unset
                         reason: FieldValueInvalid
-                        rule:
-                          "!has(self.http) || !has(self.protocol) || self.protocol
-                          == 'TCP' || self.protocol == 6"
+                        rule: "!has(self.http) || !has(self.protocol) || self.protocol == 'TCP' || self.protocol == 6"
                       - message: HTTP match is only valid on Allow rules
                         reason: FieldValueForbidden
                         rule: self.action == 'Allow' || !has(self.http)
                       - message: ports and notPorts cannot be specified with services
                         reason: FieldValueForbidden
-                        rule:
-                          "!has(self.destination) || !has(self.destination.services)
-                          || (!has(self.destination.ports) || size(self.destination.ports)
-                          == 0) && (!has(self.destination.notPorts) || size(self.destination.notPorts)
-                          == 0)"
+                        rule: "!has(self.destination) || !has(self.destination.services) || (!has(self.destination.ports) || size(self.destination.ports) == 0) && (!has(self.destination.notPorts) || size(self.destination.notPorts) == 0)"
                   type: array
                 ingress:
                   items:
@@ -285,10 +285,13 @@ spec:
                             properties:
                               names:
                                 items:
+                                  maxLength: 253
+                                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                                   type: string
                                 type: array
                                 x-kubernetes-list-type: set
                               selector:
+                                maxLength: 1024
                                 type: string
                             type: object
                           services:
@@ -410,10 +413,13 @@ spec:
                             properties:
                               names:
                                 items:
+                                  maxLength: 253
+                                  pattern: ^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$
                                   type: string
                                 type: array
                                 x-kubernetes-list-type: set
                               selector:
+                                maxLength: 1024
                                 type: string
                             type: object
                           services:
@@ -430,19 +436,13 @@ spec:
                     x-kubernetes-validations:
                       - message: rules with HTTP match must have protocol TCP or unset
                         reason: FieldValueInvalid
-                        rule:
-                          "!has(self.http) || !has(self.protocol) || self.protocol
-                          == 'TCP' || self.protocol == 6"
+                        rule: "!has(self.http) || !has(self.protocol) || self.protocol == 'TCP' || self.protocol == 6"
                       - message: HTTP match is only valid on Allow rules
                         reason: FieldValueForbidden
                         rule: self.action == 'Allow' || !has(self.http)
                       - message: ports and notPorts cannot be specified with services
                         reason: FieldValueForbidden
-                        rule:
-                          "!has(self.destination) || !has(self.destination.services)
-                          || (!has(self.destination.ports) || size(self.destination.ports)
-                          == 0) && (!has(self.destination.notPorts) || size(self.destination.notPorts)
-                          == 0)"
+                        rule: "!has(self.destination) || !has(self.destination.services) || (!has(self.destination.ports) || size(self.destination.ports) == 0) && (!has(self.destination.notPorts) || size(self.destination.notPorts) == 0)"
                   type: array
                 namespaceSelector:
                   type: string
@@ -477,26 +477,16 @@ spec:
               x-kubernetes-validations:
                 - message: preDNAT and doNotTrack cannot both be true
                   reason: FieldValueForbidden
-                  rule:
-                    "!((has(self.doNotTrack) && self.doNotTrack) && (has(self.preDNAT)
-                    && self.preDNAT))"
+                  rule: "!((has(self.doNotTrack) && self.doNotTrack) && (has(self.preDNAT) && self.preDNAT))"
                 - message: preDNAT policy cannot have any egress rules
                   reason: FieldValueForbidden
-                  rule:
-                    (!has(self.preDNAT) || !self.preDNAT) || !has(self.egress) ||
-                    size(self.egress) == 0
+                  rule: (!has(self.preDNAT) || !self.preDNAT) || !has(self.egress) || size(self.egress) == 0
                 - message: preDNAT policy cannot have 'Egress' type
                   reason: FieldValueForbidden
-                  rule:
-                    (!has(self.preDNAT) || !self.preDNAT) || !has(self.types) || !self.types.exists(t,
-                    t == 'Egress')
-                - message:
-                    applyOnForward must be true if either preDNAT or doNotTrack
-                    is true
+                  rule: (!has(self.preDNAT) || !self.preDNAT) || !has(self.types) || !self.types.exists(t, t == 'Egress')
+                - message: applyOnForward must be true if either preDNAT or doNotTrack is true
                   reason: FieldValueInvalid
-                  rule:
-                    (has(self.applyOnForward) && self.applyOnForward) || ((!has(self.doNotTrack)
-                    || !self.doNotTrack) && (!has(self.preDNAT) || !self.preDNAT))
+                  rule: (has(self.applyOnForward) && self.applyOnForward) || ((!has(self.doNotTrack) || !self.doNotTrack) && (!has(self.preDNAT) || !self.preDNAT))
           type: object
       served: true
       storage: true
