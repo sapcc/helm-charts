@@ -6,7 +6,7 @@ bind_address = "0.0.0.0:{{.Values.maia.listen_port}}"
 # do not list label values from series older than label_value_ttl
 label_value_ttl = "{{ .Values.maia.label_value_ttl }}"
 [keystone]
-auth_url = "{{ required "global.os_auth_url variable missing" .Values.global.os_auth_url }}"
+auth_url = "https://identity-3.{{ .Values.global.region }}.{{ .Values.global.tld }}/v3"
 # credentials for the Maia service user go here:
 username = "{{ .Values.maia.service_user.name}}"
 password = "{{ required "maia.service_user.password variable missing" .Values.maia.service_user.password }}"

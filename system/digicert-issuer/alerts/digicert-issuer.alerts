@@ -1,44 +1,72 @@
 groups:
 - name: digicert-issuer.alerts
   rules:
-  - alert: IssuerNotReady
-    expr: increase(digicertissuer_request_errors_total[1h]) > 1
-    for: 5m
+  - alert: DigicertIssuerDown
+    expr: max by (region, cluster, namespace) (kube_deployment_status_replicas_available{deployment="digicert-issuer"}) == 0
+    for: 10m
     labels:
       tier: k8s
       service: cert-manager
       severity: warning
       context: certificate
-      support_group: containers
-      meta: "Digicert Issuer in cluster {{ $labels.cluster }} is not ready."
+      support_group: lifecycle-management
+      meta: "Digicert Issuer in cluster {{ $externalLabels.cluster }} has no available replica."
     annotations:
-      summary: Digicert Issuer is not ready
-      description: "Digicert Issuer in cluster {{ $labels.cluster }} is not ready. Certificate issuance might be broken. Please see logs of deployment `kube-system/digicert-issuer` for further debugging."
+      summary: Digicert Issuer is down
+      description: "The digicert-issuer deployment in {{ $labels.namespace }} in cluster {{ $externalLabels.cluster }} has had no available replica for 10 minutes. No new DigiCert certificate can be issued or renewed until it is back. Check the pods of deployment `{{ $labels.namespace }}/digicert-issuer`."
 
-  - alert: CertificateRequestPending
-    expr: increase(digicertissuer_request_pending_total[1h]) > 1
-    for: 5m
+  - alert: DigicertIssuerReconcileErrors
+    expr: sum by (region, cluster, controller) (increase(controller_runtime_reconcile_errors_total{job="kube-system/digicert-issuer"}[1h])) > 0
+    for: 15m
     labels:
       tier: k8s
       service: cert-manager
       severity: warning
       context: certificate
-      support_group: containers
-      meta: "CertificateRequest {{ $labels.certificate_request }} in cluster {{ $labels.cluster }} is pending for a longer period of time."
+      support_group: lifecycle-management
+      meta: "Digicert Issuer controller {{ $labels.controller }} has reconcile errors in cluster {{ $externalLabels.cluster }}."
     annotations:
-      summary: CertificateRequest in pending state
-      description: "CertificateRequest {{ $labels.certificate_request }} in cluster {{ $labels.cluster }} is pending for a longer period of time. A manual approval might be neccessary. Please log in to https://www.digicert.com/secure/orders/{{ $labels.order_id }} and contact support."
+      summary: Digicert Issuer reconcile errors
+      description: "The {{ $labels.controller }} controller of the Digicert Issuer in cluster {{ $externalLabels.cluster }} failed to reconcile in the last hour. Certificate issuance might be broken. Please see logs of deployment `kube-system/digicert-issuer` for further debugging."
 
-  - alert: CertificateRequestError
-    expr: increase(digicertissuer_request_errors_total[1h]) > 1
-    for: 5m
+  - alert: DigicertCertificateNotReady
+    expr: max by (region, cluster, namespace, name, issuer_name) (certmanager_certificate_ready_status{issuer_group="certmanager.cloud.sap", condition="False"}) == 1
+    for: 1h
     labels:
       tier: k8s
       service: cert-manager
       severity: warning
       context: certificate
-      support_group: containers
-      meta: "There are errors processing CertificateRequest {{ $labels.certificate_request }} in cluster {{ $labels.cluster }}."
+      support_group: lifecycle-management
+      meta: "Certificate {{ $labels.namespace }}/{{ $labels.name }} in cluster {{ $externalLabels.cluster }} is not ready."
     annotations:
-      summary: CertificateRequest failed
-      description: "CertificateRequest {{ $labels.certificate_request }} in cluster {{ $labels.cluster }} is failing. Please see logs of deployment `kube-system/digicert-issuer` for further debugging."
+      summary: DigiCert certificate not ready
+      description: "Certificate {{ $labels.namespace }}/{{ $labels.name }} (issuer {{ $labels.issuer_name }}) in cluster {{ $externalLabels.cluster }} has not been ready for more than 1 hour. The request may be failing or pending a manual approval at DigiCert. Check `kubectl -n {{ $labels.namespace }} describe certificate {{ $labels.name }}` and its CertificateRequest, and the logs of deployment `kube-system/digicert-issuer`."
+
+  - alert: DigicertCertificateExpiringSoon
+    expr: min by (region, cluster, namespace, name, issuer_name) (certmanager_certificate_expiration_timestamp_seconds{issuer_group="certmanager.cloud.sap"} - time()) < 30 * 86400
+    for: 1h
+    labels:
+      tier: k8s
+      service: cert-manager
+      severity: warning
+      context: certificate
+      support_group: lifecycle-management
+      meta: "Certificate {{ $labels.namespace }}/{{ $labels.name }} in cluster {{ $externalLabels.cluster }} expires in less than 30 days."
+    annotations:
+      summary: DigiCert certificate expires in less than 30 days
+      description: "Certificate {{ $labels.namespace }}/{{ $labels.name }} (issuer {{ $labels.issuer_name }}) in cluster {{ $externalLabels.cluster }} expires in {{ $value | humanizeDuration }}. Certificates are normally renewed with about 66 days left, so renewal has been failing for weeks. Check `kubectl -n {{ $labels.namespace }} describe certificate {{ $labels.name }}` and the logs of deployment `kube-system/digicert-issuer`."
+
+  - alert: DigicertCertificateExpiringCritical
+    expr: min by (region, cluster, namespace, name, issuer_name) (certmanager_certificate_expiration_timestamp_seconds{issuer_group="certmanager.cloud.sap"} - time()) < 7 * 86400
+    for: 1h
+    labels:
+      tier: k8s
+      service: cert-manager
+      severity: critical
+      context: certificate
+      support_group: lifecycle-management
+      meta: "Certificate {{ $labels.namespace }}/{{ $labels.name }} in cluster {{ $externalLabels.cluster }} expires in less than 7 days."
+    annotations:
+      summary: DigiCert certificate expires in less than 7 days
+      description: "Certificate {{ $labels.namespace }}/{{ $labels.name }} (issuer {{ $labels.issuer_name }}) in cluster {{ $externalLabels.cluster }} expires in {{ $value | humanizeDuration }}. Services using it will break when it expires. Renew it now: check `kubectl -n {{ $labels.namespace }} describe certificate {{ $labels.name }}` and its CertificateRequest, and the logs of deployment `kube-system/digicert-issuer`."

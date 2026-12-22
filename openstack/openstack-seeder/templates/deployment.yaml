@@ -28,6 +28,7 @@ spec:
         name: {{ .Release.Name }}
       annotations:
         checksum/bin-configmap.conf: {{ include (print $.Chart.Name "/templates/bin-configmap.yaml") . | sha256sum }}
+        checksum/secret.conf: {{ include (print $.Chart.Name "/templates/secret.yaml") . | sha256sum }}
         {{- include "utils.linkerd.pod_and_service_annotation" . | indent 8 }}
     spec:
 {{- if .Values.rbac.enabled }}
@@ -44,6 +45,11 @@ spec:
           - bash
           - /scripts/start
           env:
+            - name: OS_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Release.Name }}-secret
+                  key: os-password
             {{- if .Values.sentry.enabled }}
             - name: SENTRY_DSN
             {{- if .Values.sentry.dsn }}

@@ -1,4 +1,4 @@
-# Vendored copy of metal-operator-core's templates/rbac/metaldata{,-role,-rolebinding}.yaml, simplified (no rbac.namespaced/serviceAccount.enable toggles).
+# Vendored copy of metal-operator-core's templates/rbac/metaldata{,-role,-rolebinding}.yaml, simplified (no serviceAccount.enable toggles).
 apiVersion: v1
 kind: ServiceAccount
 metadata:
@@ -19,7 +19,7 @@ metadata:
     app.kubernetes.io/name: {{ include "chart.name" . }}
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
     app.kubernetes.io/instance: {{ .Release.Name }}
-  name: {{ include "chart.resourceName" (dict "suffix" "metaldata-role" "context" $) }}
+  name: {{ printf "%s-%s" (include "chart.name" .) "metaldata-role" }}
 rules:
 - apiGroups:
   - metal.ironcore.dev
@@ -51,11 +51,11 @@ metadata:
     app.kubernetes.io/name: {{ include "chart.name" . }}
     helm.sh/chart: {{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}
     app.kubernetes.io/instance: {{ .Release.Name }}
-  name: {{ include "chart.resourceName" (dict "suffix" "metaldata-rolebinding" "context" $) }}
+  name: {{ printf "%s-%s" (include "chart.name" .) "metaldata-rolebinding" }}
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
-  name: {{ include "chart.resourceName" (dict "suffix" "metaldata-role" "context" $) }}
+  name: {{ printf "%s-%s" (include "chart.name" .) "metaldata-role" }}
 subjects:
 - kind: ServiceAccount
   name: {{ include "chart.resourceName" (dict "suffix" "metaldata" "context" $) }}

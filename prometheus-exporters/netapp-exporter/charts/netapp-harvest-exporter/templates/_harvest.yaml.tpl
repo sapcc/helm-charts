@@ -9,18 +9,14 @@ Exporters:
     exporter: Prometheus
     global_prefix: netapp_
     port: 13000
-Pollers:{{`
-  {{ .Name }}:
-    {{- if .Ip }}
-    addr: {{ .Ip }}
-    {{- else }}
-    addr: {{ .Host }}
-    {{- end }}
-    datacenter: {{ .AvailabilityZone }}
+Pollers:
+  ${FILER_NAME}:
+    addr: ${FILER_ADDR}
+    datacenter: ${FILER_AZ}
     labels:
-      - availability_zone: {{ .AvailabilityZone }}
-      - filer: {{ .Name }}
-      - host: {{ .Host }}`}}
+      - availability_zone: ${FILER_AZ}
+      - filer: ${FILER_NAME}
+      - host: ${FILER_HOST}
     collectors:
       - Rest:
         - limited.yaml

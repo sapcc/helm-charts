@@ -20,10 +20,6 @@ COMMAND="${@:-start}"
 
 function start () {
 
-  for DESIGNATE_WSGI_SCRIPT in designate-api-wsgi; do
-    cp -a $(type -p ${DESIGNATE_WSGI_SCRIPT}) /var/www/cgi-bin/designate/
-  done
-
   if [ -f /etc/apache2/envvars ]; then
      # Loading Apache2 ENV variables
      source /etc/apache2/envvars

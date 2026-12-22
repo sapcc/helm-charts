@@ -9,27 +9,30 @@ spec:
     type: ironcore-metal
     seedSelector:
       providerTypes: ["*"]
+    controlPlane:
+      allowZonePinning: true
     regions: {{ toYaml .Values.extensions.metal.regions | nindent 4 }}
     kubernetes:
       versions: {{ toYaml .Values.extensions.kubernetesVersions | nindent 6 }}
     {{- if .Values.extensions.metal.machineCapabilities }}
     machineCapabilities: {{ toYaml .Values.extensions.metal.machineCapabilities | nindent 4 }}
     {{- end }}
-    machineTypes: {{ toYaml .Values.extensions.metal.machineTypes | nindent 4 }}
+    machineTypes:
+    {{- range .Values.extensions.metal.machineTypes }}
+      - cpu: {{ .cpu | default "4" | quote }}
+        gpu: {{ .gpu | default "0" | quote }}
+        memory: {{ .memory | default "16Gi" }}
+        # cpu/gpu/memory are required by Gardener API; ironcore-metal extension does not use them
+        {{- toYaml (omit . "cpu" "gpu" "memory") | nindent 8 }}
+    {{- end }}
     {{- if .Values.extensions.metal.machineImages }}
     machineImages: {{ toYaml .Values.extensions.metal.machineImages | nindent 4 }}
     {{- end }}
-    providerConfig: # https://github.com/ironcore-dev/gardener-extension-provider-metal/blob/main/pkg/apis/metal/v1alpha1/types_cloudprofile.go
+    providerConfig: # https://github.com/ironcore-dev/gardener-extension-provider-ironcore-metal/blob/main/pkg/apis/metal/v1alpha1/types_cloudprofile.go
       apiVersion: ironcore-metal.provider.extensions.gardener.cloud/v1alpha1
       kind: CloudProfileConfig
-      {{ if .Values.extensions.metal.providerConfig.regionConfigs }}
-      regionConfigs: {{ toYaml .Values.extensions.metal.providerConfig.regionConfigs | nindent 6 }}
-      {{- end }}
-      {{ if .Values.extensions.metal.providerConfig.machineTypes }}
-      machineTypes: {{ toYaml .Values.extensions.metal.providerConfig.machineTypes | nindent 6 }}
-      {{- end }}
-      {{- if .Values.extensions.metal.providerConfig.machineImages }}
-      machineImages: {{ toYaml .Values.extensions.metal.providerConfig.machineImages | nindent 6 }}
+      {{- with .Values.extensions.metal.providerConfig }}
+      {{- toYaml . | nindent 6 }}
       {{- end }}
   {{- if .Values.extensions.kubernetesVersionUpdate }}
   kubernetesUpdate: {{ toYaml .Values.extensions.kubernetesVersionUpdate | nindent 4 }}

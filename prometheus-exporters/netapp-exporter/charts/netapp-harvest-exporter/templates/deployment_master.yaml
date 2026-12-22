@@ -37,19 +37,13 @@ spec:
             - {{ $appName }}
             - --listen-addr
             - 0.0.0.0:{{ .Values.netappsd.ports.metrics }}
-            - --worker
-            - {{ include "netapp-harvest.fullname" . }}-{{ $appName }}-worker
+            - --poller-image
+            - {{ .Values.global.dockerHubMirror }}/{{ .Values.harvest.image.repository }}:{{ .Values.harvest.image.tag }}
+            - --poller-config-map
+            - {{ include "netapp-harvest.fullname" . }}
+            - --netapp-user
+            - {{ .Values.harvest.netapp.user }}
           env:
-            - name: NETAPP_USERNAME
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "netapp-harvest.fullname" . }}
-                  key: netappUsername
-            - name: NETAPP_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ include "netapp-harvest.fullname" . }}
-                  key: netappPassword
             - name: NETBOX_TOKEN
               valueFrom:
                 secretKeyRef:

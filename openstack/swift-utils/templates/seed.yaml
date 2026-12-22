@@ -23,15 +23,15 @@ spec:
   domains:
     - name: Default
       users:
-      - name: repo # used by content-repo (but seeded here since content-repo runs in scaleout)
-        description: Repo Service User
-        password: {{ .Values.content_repo.service_user_password }}
-        role_assignments:
-          - project: service
-            role: service
       - name: swift_caretaker
         description: 'Swift Account Caretaker'
         password: {{ $.Values.swift_account_caretaker.password }}
+        role_assignments:
+          - project: cloud_admin@ccadmin
+            role: admin
+      - name: swift_caretaker2
+        description: 'Swift Account Caretaker 2'
+        password: {{ $.Values.swift_account_caretaker2.password }}
         role_assignments:
           - project: cloud_admin@ccadmin
             role: admin
@@ -44,10 +44,8 @@ spec:
     - name: ccadmin
       projects:
         - name: master
-          role_assignments:
-            - user: repo@Default
-              role: objectstore_admin # required for repo sync (but seeded here because content-repo runs in scaleout)
           {{- if .Values.velero_backup_password }}
+          role_assignments:
             - user: velero_backup@Default
               role: service
           {{- end }}
@@ -73,12 +71,16 @@ spec:
           role_assignments:
             - user: swift_dispersion@Default
               role: objectstore_admin
+            - user: swift_dispersion2@Default
+              role: objectstore_admin
           swift:
             enabled: true
         - name: swift_test
           description: 'used by automatic tests for Swift and related components'
           role_assignments:
             - user: swift_caretaker@Default
+              role: objectstore_admin
+            - user: swift_caretaker2@Default
               role: objectstore_admin
           swift:
             enabled: true

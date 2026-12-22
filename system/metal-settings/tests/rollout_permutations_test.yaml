@@ -1,0 +1,567 @@
+suite: rollout_permutations
+# Permutations of server carve-outs (exclude/include servers) and rule overrides across cluster
+# types, vendors, models and resource kinds. Version kinds render once per model, so their server
+# filters are merged across cluster types; settings/firmware kinds stay per cluster type.
+# Node names: lA/lB = Lenovo SR850 V3, dX/dY/dZ = Dell R660.
+templates:
+  - bmc_versions.yaml
+  - bios_versions.yaml
+  - bios_settings.yaml
+  - bmc_settings.yaml
+  - firmware_updates.yaml
+tests:
+  #############################################################################
+  # BMCVersionSet - one override rule pair, spread over cluster types
+  #############################################################################
+
+  - it: BMC override with the same node set in two cluster types merges the nodes (gates off)
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: &lenBmc
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: NEW-BMC, imagePath: /new-bmc, setMetadataName: len-bmc-new}
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: *lenBmc
+        cc-ironcore:
+          - workflow: "{{ .Values.workflow | toYaml }}"
+    asserts:
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: lenovo-thinksystem-sr850-v3}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [lA, lB]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bmc-new}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [lA, lB]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bmc-new}
+        equal:
+          path: spec.bmcVersionTemplate.version
+          value: NEW-BMC
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: lenovo-thinksystem-sr950-v3}
+        notExists:
+          path: spec.bmcSelector.matchExpressions
+
+  - it: BMC override keeps the default set's gates and completion type (gates on)
+    set:
+      crdVersionControl.apiVersions.biosSettingsSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcSettingsSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.biosVersionSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcVersionSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.features.readinessGates.enabled: true
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: &lenBmcG
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: NEW-BMC, imagePath: /new-bmc, setMetadataName: len-bmc-new}
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: *lenBmcG
+    asserts:
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: lenovo-thinksystem-sr850-v3-bmc-version}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [lA, lB]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bmc-new}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [lA, lB]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bmc-new}
+        equal:
+          path: spec.bmcVersionTemplate.completionConditionType
+          value: metal.cloud.sap/step2-bmc-version-done
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bmc-new}
+        equal:
+          path: spec.bmcVersionTemplate.readinessGates
+          value:
+            - {type: metal.cloud.sap/step1-bmc-settings-initial-done, requiredStatus: "True"}
+
+  - it: one rule with two models gives each model only its own override
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3, thinksystem-sr950-v3], resources: [BMCVersionSet], servers: [lA, lC] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3, thinksystem-sr950-v3], resources: [BMCVersionSet], servers: [lA, lC] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: L850, imagePath: /l850, setMetadataName: len850-new}
+                thinksystem-sr950-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: L950, imagePath: /l950, setMetadataName: len950-new}
+    asserts:
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len850-new}
+        equal:
+          path: spec.bmcVersionTemplate.version
+          value: L850
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len850-new}
+        equal:
+          path: spec.bmcSelector.matchLabels["kubernetes.metal.cloud.sap/type"]
+          value: thinksystem-sr850-v3
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len950-new}
+        equal:
+          path: spec.bmcVersionTemplate.version
+          value: L950
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len950-new}
+        equal:
+          path: spec.bmcSelector.matchLabels["kubernetes.metal.cloud.sap/type"]
+          value: thinksystem-sr950-v3
+
+  - it: the same node excluded under two cluster types appears once
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+    asserts:
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: lenovo-thinksystem-sr850-v3}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [lA]}
+
+  - it: an include without servers in one cluster type makes the override unrestricted
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: &lenBmcU
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: NEW-BMC, imagePath: /new-bmc, setMetadataName: len-bmc-new}
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: *lenBmcU
+    asserts:
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bmc-new}
+        notExists:
+          path: spec.bmcSelector.matchExpressions
+
+  - it: the same override name with different data in two cluster types fails
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: ONE, imagePath: /one, setMetadataName: len-bmc-new}
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: TWO, imagePath: /two, setMetadataName: len-bmc-new}
+    asserts:
+      - template: bmc_versions.yaml
+        failedTemplate:
+          errorPattern: "in more than its server filters"
+
+  #############################################################################
+  # BIOSVersionSet - Dell
+  #############################################################################
+
+  - it: BIOS override carves the node out of the default set (gates off)
+    set:
+      rollouts.types:
+        cc-ironcore:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              dell:
+                poweredge-r660:
+                  bios:
+                    versions:
+                      defaultVersion: {version: 9.9.9, imagePath: /b.EXE, setMetadataName: dell-bios-new}
+    asserts:
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dX]}
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-bios-new}
+        equal:
+          path: spec.biosVersionTemplate.version
+          value: 9.9.9
+
+  - it: BIOS override keeps the default set's gates and completion type (gates on)
+    set:
+      crdVersionControl.apiVersions.biosSettingsSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcSettingsSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.biosVersionSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcVersionSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.features.readinessGates.enabled: true
+      rollouts.types:
+        cc-ironcore:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              dell:
+                poweredge-r660:
+                  bios:
+                    versions:
+                      defaultVersion: {version: 9.9.9, imagePath: /b.EXE, setMetadataName: dell-bios-new}
+    asserts:
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-bios-new}
+        equal:
+          path: spec.biosVersionTemplate.completionConditionType
+          value: metal.cloud.sap/step3-bios-version-done
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-bios-new}
+        equal:
+          path: spec.biosVersionTemplate.readinessGates
+          value:
+            - {type: metal.cloud.sap/step2-bmc-version-done, requiredStatus: "True"}
+
+  #############################################################################
+  # Several vendors/models, BMC and BIOS, three cluster types
+  #############################################################################
+
+  - it: Lenovo and Dell carve-outs over three cluster types merge per kind and model
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3, poweredge-r660], resources: [BMCVersionSet], servers: [lA, dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BMCVersionSet], servers: [lA] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr850-v3:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: L-BMC, imagePath: /l-bmc, setMetadataName: len-bmc-new}
+          - filter: { include: { models: [poweredge-r660], resources: [BMCVersionSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: &dellBmc
+              dell:
+                poweredge-r660:
+                  bmc:
+                    versions:
+                      defaultVersion: {version: D-BMC, imagePath: /d-bmc, setMetadataName: dell-bmc-new}
+        sci-k8s-management:
+          - filter: { exclude: { models: [thinksystem-sr850-v3, poweredge-r660], resources: [BIOSVersionSet], servers: [lB, dY] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3], resources: [BIOSVersionSet], servers: [lB] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr850-v3:
+                  bios:
+                    versions:
+                      defaultVersion: {version: L-BIOS, imagePath: /l-bios, setMetadataName: len-bios-new}
+          - filter: { include: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [dY] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: &dellBios
+              dell:
+                poweredge-r660:
+                  bios:
+                    versions:
+                      defaultVersion: {version: D-BIOS, imagePath: /d-bios, setMetadataName: dell-bios-new}
+        cc-ironcore:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BMCVersionSet, BIOSVersionSet], servers: [dZ] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [poweredge-r660], resources: [BMCVersionSet], servers: [dZ] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: *dellBmc
+          - filter: { include: { models: [poweredge-r660], resources: [BIOSVersionSet], servers: [dZ] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides: *dellBios
+    asserts:
+      # a node name that belongs to another model is a harmless extra in the NotIn list
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: lenovo-thinksystem-sr850-v3}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dX, lA]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bmc-new}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [lA]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dX, dZ, lA]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-bmc-new}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [dX, dZ]}
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: lenovo-thinksystem-sr850-v3}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dY, lB]}
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: len-bios-new}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [lB]}
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dY, dZ, lB]}
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-bios-new}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [dY, dZ]}
+
+  - it: a plain exclude in one non-first cluster type only affects the named model
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - workflow: "{{ .Values.workflow | toYaml }}"
+        sci-k8s-management:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BMCVersionSet, BIOSVersionSet], servers: [dQ] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+    asserts:
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dQ]}
+      - template: bios_versions.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dQ]}
+      - template: bmc_versions.yaml
+        documentSelector: {path: metadata.name, value: lenovo-thinksystem-sr850-v3}
+        notExists:
+          path: spec.bmcSelector.matchExpressions
+
+  #############################################################################
+  # Settings and firmware kinds (per cluster type) with overrides
+  #############################################################################
+
+  - it: BIOS settings, BMC settings and firmware overrides for one node (gates on)
+    set:
+      crdVersionControl.apiVersions.biosSettingsSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcSettingsSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.biosVersionSet: system.metal.ironcore.dev/v1alpha1
+      crdVersionControl.apiVersions.bmcVersionSet: baseboard.metal.ironcore.dev/v1alpha1
+      crdVersionControl.features.readinessGates.enabled: true
+      crdVersionControl.features.bmcSettings.enabled: true
+      crdVersionControl.features.firmware.enabled: true
+      rollouts.types:
+        sci-k8s-management:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BIOSSettingsSet, BMCSettingsSet, FirmwareUpdateSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [poweredge-r660], resources: [BIOSSettingsSet, BMCSettingsSet, FirmwareUpdateSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              dell:
+                poweredge-r660:
+                  bios:
+                    settings:
+                      defaultSettings:
+                        settingsContent: "settingsFlow:\n- name: custom-bios\n  priority: 1\n  settings:\n    Foo: Bar\n"
+                        setMetadataName: dell-r660-bios-custom
+                  bmc:
+                    settings:
+                      defaultSettings:
+                        settingsContent: "settingsFlow:\n- name: custom-bmc\n  priority: 1\n  settings:\n    Foo: Bar\n"
+                        setMetadataName: dell-r660-bmc-custom
+                      initialSettings:
+                        setMetadataName: dell-r660-bmc-initial-custom
+                  firmware:
+                    params:
+                      defaultVersion:
+                        catalogFile: Custom_Catalog.xml
+                        setMetadataName: dell-r660-fw-custom
+    asserts:
+      - template: bios_settings.yaml
+        documentSelector: {path: metadata.name, value: dell-r660-bios-custom-sci-k8s-management}
+        equal:
+          path: spec.biosSettingsTemplate.settingsFlow[0].name
+          value: custom-bios
+      - template: bios_settings.yaml
+        documentSelector: {path: metadata.name, value: dell-r660-bios-custom-sci-k8s-management}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [dX]}
+      - template: bios_settings.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660-sci-k8s-management-bios-settings}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dX]}
+      - template: bmc_settings.yaml
+        documentSelector: {path: metadata.name, value: dell-r660-bmc-custom-sci-k8s-management}
+        equal:
+          path: spec.bmcSettingsTemplate.settingsFlow[0].name
+          value: custom-bmc
+      # the initial step keeps its data, only its name differs
+      - template: bmc_settings.yaml
+        documentSelector: {path: metadata.name, value: dell-r660-bmc-initial-custom-sci-k8s-management}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: In, values: [dX]}
+      - template: bmc_settings.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660-sci-k8s-management-bmc-settings-initial}
+        equal:
+          path: spec.bmcSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dX]}
+      # firmware params are merged over the defaults: catalogFile replaced, shareName kept
+      - template: firmware_updates.yaml
+        documentSelector: {path: metadata.name, value: dell-r660-fw-custom-sci-k8s-management}
+        equal:
+          path: spec.firmwareUpdateTemplate.dellRepository.catalogFile
+          value: Custom_Catalog.xml
+      - template: firmware_updates.yaml
+        documentSelector: {path: metadata.name, value: dell-r660-fw-custom-sci-k8s-management}
+        exists:
+          path: spec.firmwareUpdateTemplate.dellRepository.shareName
+      - template: firmware_updates.yaml
+        documentSelector: {path: metadata.name, value: dell-poweredge-r660-sci-k8s-management-firmware}
+        equal:
+          path: spec.serverSelector.matchExpressions
+          value:
+            - {key: kubernetes.metal.cloud.sap/name, operator: NotIn, values: [dX]}
+
+  - it: an override that keeps the default settings name fails with a setMetadataName hint
+    set:
+      crdVersionControl.features.bmcSettings.enabled: true
+      rollouts.types:
+        sci-k8s-management:
+          - filter: { exclude: { models: [poweredge-r660], resources: [BMCSettingsSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [poweredge-r660], resources: [BMCSettingsSet], servers: [dX] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              dell:
+                poweredge-r660:
+                  bmc:
+                    settings:
+                      defaultSettings: {settingsContent: "settingsFlow: []\n"}
+    asserts:
+      - template: bmc_settings.yaml
+        failedTemplate:
+          errorPattern: "duplicate BMCSettingsSet name"
+
+  #############################################################################
+  # Chart defaults: proliant-dl560-gen11 routing through rule overrides
+  #############################################################################
+
+  - it: dl560 BIOS settings use the kvm file on cc-kvm-compute and the sci file (via rule overrides) on sci cluster types
+    asserts:
+      - template: bios_settings.yaml
+        documentSelector: {path: metadata.name, value: hpe-proliant-dl560-gen11-cc-kvm-compute}
+        equal:
+          path: spec.biosSettingsTemplate.settingsFlow[1].settings.AdvancedMemProtection
+          value: AdvancedEcc
+      - template: bios_settings.yaml
+        documentSelector: {path: metadata.name, value: hpe-proliant-dl560-gen11-sci-k8s-management}
+        equal:
+          path: spec.biosSettingsTemplate.settingsFlow[1].settings.AdvancedMemProtection
+          value: FastFaultTolerantADDDC
+      - template: bios_settings.yaml
+        documentSelector: {path: metadata.name, value: hpe-proliant-dl560-gen11-cc-ironcore}
+        equal:
+          path: spec.biosSettingsTemplate.settingsFlow[1].settings.AdvancedMemProtection
+          value: FastFaultTolerantADDDC
+
+  - it: unknown vendor or model under overrides fails naming the path
+    set:
+      rollouts.types:
+        cc-kvm-compute:
+          - filter: { exclude: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+          - filter: { include: { models: [thinksystem-sr850-v3] } }
+            workflow: "{{ .Values.workflow | toYaml }}"
+            overrides:
+              lenovo:
+                thinksystem-sr999: {bmc: {versions: {defaultVersion: {version: "1", imagePath: /x}}}}
+    asserts:
+      - template: bmc_versions.yaml
+        failedTemplate:
+          errorPattern: "rollouts.types.cc-kvm-compute\\[1\\].overrides.lenovo.thinksystem-sr999 does not match any parameters"

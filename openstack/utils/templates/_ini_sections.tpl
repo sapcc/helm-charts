@@ -65,6 +65,12 @@ memcache_servers = {{ .Chart.Name }}-memcached.{{ include "svc_fqdn" . }}:{{ .Va
 {{- end }}
 config_prefix = cache.{{ .Chart.Name }}
 enabled = true
+{{- range $optName, $optValue := .Values.utils.oslo_cache.opts }}
+{{ $optName }} = {{ $optValue }}
+{{- end }}
+{{- range $argKey, $argValue := .Values.utils.oslo_cache.backend_arguments }}
+backend_argument = {{ $argKey }}:{{ $argValue }}
+{{- end }}
 {{- end }}
 
 {{- define "ini_sections.audit_middleware_notifications"}}
@@ -107,7 +113,9 @@ backend_url = {{ if eq .Values.coordinationBackend "memcached" -}}
     memcached://{{ .Chart.Name }}-memcached.{{ include "svc_fqdn" . }}:{{ .Values.memcached.memcached.port | default 11211 }}
 {{- else if eq .Values.coordinationBackend "file" -}}
     file://$state_path/coordination
+{{- else if eq .Values.coordinationBackend "etcd" -}}
+    etcd3+http://{{ .Values.etcd.name }}-client:{{ .Values.etcd.port | default 2379 }}?api_version=v3
 {{- else }}
-    {{ fail ".Values.coordinationBackend needs to be either \"memcached\" or \"file\"" }}
+    {{ fail ".Values.coordinationBackend needs to be either \"etcd\", \"memcached\" or \"file\"" }}
 {{- end }}
 {{- end }}

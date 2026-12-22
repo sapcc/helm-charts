@@ -14,11 +14,20 @@ global:
     customer_domains_without_support_projects: [baz]
 
   master_password: topSecret
-  nova_service_password: topSecret
   availability_zones:
     - foo
     - bar
   nova_metadata_secret: topSecretWouldBuyAgain
+
+service_users:
+  defaultUser: not-nova
+  users:
+    nova:
+      username: nova1
+      password: testing
+    not-nova:
+      username: veryNova
+      password: forSure
 
 cell2:
   enabled: true
@@ -165,8 +174,10 @@ mariadb_cell3:
 rabbitmq:
   users:
     admin:
+      user: rabbitmq
       password: adminadmin
     default:
+      user: rabbitmq
       password: defaultdefault
   metrics:
     password: passwordMetrics
@@ -174,10 +185,10 @@ rabbitmq:
 rabbitmq_cell2:
   users:
     admin:
-      name: admin
+      user: admin
       password: adminadmin
     default:
-      name: default
+      user: default
       password: defaultdefault
   metrics:
     password: passwordMetrics
@@ -185,10 +196,10 @@ rabbitmq_cell2:
 rabbitmq_cell3:
   users:
     admin:
-      name: admin
+      user: admin
       password: adminadmin
     default:
-      name: default
+      user: default
       password: defaultdefault
   metrics:
     password: passwordMetrics
@@ -248,3 +259,10 @@ rate_limit:
       servers/server/remote-consoles:
         - action: create
           limit: 100r/m
+
+enable_coredump_exporter: true
+coredump_exporter_username: vault+kvv2:///path/to/username
+coredump_exporter_password: vault+kvv2:///path/to/password
+enable_hypervisor_operator_service_user: true
+hypervisor_operator_username: vault+kvv2:///path/to/username
+hypervisor_operator_password: vault+kvv2:///path/to/password

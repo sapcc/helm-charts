@@ -2,20 +2,27 @@ input {
 
 {{ range $replica_name, $replica := .Values.hermes.rabbitmq.targets }}
 {{- $host := printf "%s-rabbitmq.monsoon3.svc.kubernetes.%s.%s" $replica_name $.Values.global.region $.Values.global.tld}}
+{{- $inputs := list (dict "id" (printf "logstash_hermes_%s" $replica_name) "queue" ($replica.queue_name | default $.Values.hermes.rabbitmq.queue_name) "durable" ($replica.durable | default false)) }}
+{{- if $.Values.hermes.rabbitmq.durable_queue.enabled }}
+{{- /* durable audit queue that publishers move to over time, declared here so it exists on every broker first */}}
+{{- $inputs = append $inputs (dict "id" (printf "logstash_hermes_%s_durable" $replica_name) "queue" (required "hermes.rabbitmq.durable_queue.name is required" $.Values.hermes.rabbitmq.durable_queue.name) "durable" true) }}
+{{- end }}
+{{- range $in := $inputs }}
 rabbitmq {
-    id => "{{ printf "logstash_hermes_%s" $replica_name }}"
+    id => "{{ $in.id }}"
     host => "{{ $replica.host | default (printf $.Values.hermes.rabbitmq.host_template $replica_name) }}"
     user => "${RABBITMQ_{{ upper $replica_name }}_USER}"
     password => "${RABBITMQ_{{ upper $replica_name }}_PASSWORD}"
     port => {{ $.Values.hermes.rabbitmq.port }}
-    queue => "{{ $replica.queue_name | default $.Values.hermes.rabbitmq.queue_name }}"
+    queue => "{{ $in.queue }}"
     subscription_retry_interval_seconds => 60
     automatic_recovery => true
     connection_timeout => 1000
     heartbeat => 5
     connect_retry_interval => 60
-    durable => {{ $replica.durable | default false }}
+    durable => {{ $in.durable }}
   }
+{{- end }}
 {{ end }}
 }
 
@@ -575,7 +582,8 @@ output {
 
   {{- if .Values.logstash.audit }}
   if [type] == 'audit' {
-    if (([initiator][domain] == 'Default' and [initiator][name] == 'admin') or [initiator][domain] == 'ccadmin' or [target][project_domain_name] == 'ccadmin' or [initiator][project_domain_name] == 'ccadmin') or ([observer][typeURI] == 'service/security' and [action] == "authenticate" and [outcome] == 'failure') or ([observer][typeURI] == 'service/security' and ([action] == 'create/user') or [action] == 'delete/user') or [observer][typeURI] == 'service/data/security/keymanager' or [target][typeURI] ==  'data/security/project' {
+    if (([initiator][domain] == 'Default' and [initiator][name] == 'admin') or [initiator][domain] == 'ccadmin' or [target][project_domain_name] == 'ccadmin' or [initiator][project_domain_name] == 'ccadmin') or ([observer][typeURI] == 'service/security' and [action] == "authenticate" and [outcome] == 'failure') or ([observer][typeURI] == 'service/security' and ([action] == 'create/user' or [action] == 'delete/user')) or [observer][typeURI] == 'service/data/security/keymanager' or [target][typeURI] ==  'data/security/project' {
+      {{- if .Values.logstash.octobus.enabled }}
       http {
         id => "output_octobus_audit"
         ssl_certificate_authorities => "/usr/share/logstash/config/ca.pem"
@@ -585,6 +593,7 @@ output {
         automatic_retries => 60
         retry_non_idempotent => true
       }
+      {{- end }}
       {{- if .Values.logstash.kafka.enabled }}
       # Kafka output mirroring the Octobus audit filter above.
       # Public-CA server cert. When logstash.kafka.username/password are set,

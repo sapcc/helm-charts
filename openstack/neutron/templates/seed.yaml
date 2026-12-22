@@ -56,9 +56,10 @@ spec:
     - name: l3admin
       description: Cisco L3 Admin Project
     users:
-    - name: {{ .Values.global.neutron_service_user }}
+{{- range $name, $user := .Values.service_users.users }}
+    - name: {{ $user.username }}
       description: Neutron Service
-      password: {{ .Values.global.neutron_service_password }}
+      password: {{ $user.password }}
       role_assignments:
       - project: service
         role: service
@@ -76,10 +77,12 @@ spec:
         role: cloud_network_admin
       - project: l3admin
         role: cloud_compute_admin
+{{- end }}
 {{- if .Values.interconnection.enabled }}
-    - name: {{ .Values.interconnection.user }}
-      description: Neutron Interconnection Plugin User
-      password: {{ required "Interconnection password is missing" .Values.interconnection.password }}
+{{- range $name, $user := .Values.interconnection.users }}
+    - name: {{ required ( printf "No username for interconnection user '%s' in .interconnection.users" $name )  $user.username }}
+      description: "Neutron Interconnection Plugin User {{ $name }}"
+      password: {{ required ( printf "No password for interconnection user '%s' in .interconnection.users" $name )  $user.password }}
       role_assignments:
       - project: service
         role: service
@@ -87,6 +90,7 @@ spec:
         role: cloud_network_admin
       - project: l3admin
         role: cloud_network_admin
+{{- end }}
 {{- end }}
     - name: admin
       role_assignments:
@@ -113,8 +117,10 @@ spec:
         role: cloud_network_admin
     - name: master
       role_assignments:
-      - user: '{{ $.Values.global.neutron_service_user | include "resolve_secret" }}@Default'
+      {{- range $name, $user := $.Values.service_users.users }}
+      - user: '{{ $user.username | include "resolve_secret" }}@Default'
         role: cloud_dns_admin
+      {{- end }}
     {{- end }}
     groups:
     {{- if eq . "ccadmin" }}

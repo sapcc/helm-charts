@@ -9,8 +9,6 @@ metadata:
     type: backend
     component: central
   annotations:
-    secret.reloader.stakater.com/reload: "{{ .Release.Name }}-secrets,{{ .Release.Name }}-secrets-rndc"
-    deployment.reloader.stakater.com/pause-period: "60s"
   {{- if .Values.vpa.set_main_container }}
     vpa-butler.cloud.sap/main-container: designate-central
   {{- end }}
@@ -85,7 +83,7 @@ spec:
               - python3
               - /container.init/health-probe.py
               - --config-file
-              - /etc/designate/secrets.conf
+              - /etc/designate/designate.conf.d/secrets.conf
               - --config-file
               - /etc/designate/hostname.conf
               - --service-name
@@ -100,7 +98,7 @@ spec:
               - python3
               - /container.init/health-probe.py
               - --config-file
-              - /etc/designate/secrets.conf
+              - /etc/designate/designate.conf.d/secrets.conf
               - --config-file
               - /etc/designate/hostname.conf
               - --service-name
@@ -111,6 +109,8 @@ spec:
           volumeMounts:
             - mountPath: /designate-etc
               name: designate-etc
+            - mountPath: /etc/designate/designate.conf.d
+              name: designate-etc-confd
             - mountPath: /container.init
               name: container-init
             {{- include "utils.proxysql.volume_mount" . | indent 12 }}
@@ -123,6 +123,12 @@ spec:
         {{- end }}
         {{- include "jaeger_agent_sidecar" . | indent 8 }}
       volumes:
+        - name: designate-etc-confd
+          secret:
+            secretName: {{ .Release.Name }}-secrets
+            items:
+              - key: secrets.conf
+                path: secrets.conf
         - name: designate-etc
           projected:
             sources:
@@ -131,12 +137,19 @@ spec:
             - secret:
                 name: {{ .Release.Name }}-secrets
                 items:
-                  - key: secrets.conf
-                    path: secrets.conf
                   - key: pools.yaml
                     path: pools.yaml
             - secret:
                 name: {{ .Release.Name }}-secrets-rndc
+                items:
+                {{- range $pool := .Values.bind_pools }}
+                  - key: {{ $pool.name }}.pool.rndc.key
+                    path: {{ $pool.name }}.pool.rndc.key
+                {{- if $pool.rndc.old_filename }}
+                  - key: {{ $pool.name }}.pool.rndc.key
+                    path: {{ $pool.rndc.old_filename }}
+                {{- end }}
+                {{- end }}
         - name: container-init
           configMap:
             name: designate-bin

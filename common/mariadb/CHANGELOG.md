@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.44.2 - 2026/11/30
+* MariaDB version updated to [10.11.20](https://mariadb.com/docs/release-notes/community-server/10.11/10.11.20)
+* `maria-back-me-up` updated to `10.11-20261130133757`
+* updated sidecar images:
+  * `mysqld-exporter` updated to `v0.21.0`
+  * `user-credentials-updater` updated to `python3.13-alpine3.24-20261112052137`
+* chart version bumped
+
+## v0.44.1 - 2026/10/15
+* move the `metrics` (mysqld-exporter) sidecar probes to `metrics.livenessProbe` / `metrics.readinessProbe`; leave them empty by default
+  * MariaDB readiness depends on the metrics sidecar readiness
+  * a failed probe might restart the exporter and make the database unavailable
+* chart version bumped
+
 ## v0.44.0 - 2026/10/01
 * truncate the active slow-query log during the run once it exceeds `slow_query_log.rotation.max_size_mb` (default 1024), checked every `interval_seconds` (default 300) by a `slow-log-rotator` sidecar; `keep_previous` (default true) retains one `*.1` copy
 * the rotator runs as a native sidecar when `global.mariadb.native_sidecar.enabled`, otherwise as a regular sidecar container

@@ -1,0 +1,37 @@
+{{- if and .Values.ipreservation.enabled .Values.ipreservation.ipreservations }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: block-reserved-calico-lb-ips
+spec:
+  failurePolicy: Fail
+  matchConditions:
+    - expression: 'object.spec.type == "LoadBalancer"'
+      name: "lb-svc"
+    - expression: 'has(object.metadata.annotations)'
+      name: "have-annotations"
+    - expression: '"projectcalico.org/loadBalancerIPs" in object.metadata.annotations'
+      name:  "have-calico-annotation"
+  matchConstraints:
+    resourceRules:
+      - apiGroups:   [""]
+        apiVersions: ["v1"]
+        resources:   ["services"]
+        operations:  ["CREATE", "UPDATE"]
+  validations:
+  {{- range .Values.ipreservation.ipreservations }}
+    - expression: >
+        !object.metadata.annotations["projectcalico.org/loadBalancerIPs"].contains('"{{ . | splitList "/" | first }}"')
+      message: "This IP is reserved for the API server and cannot be assigned to a LoadBalancer Service"
+  {{- end }}
+  {{- end }}
+---
+{{- if and .Values.ipreservation.enabled .Values.ipreservation.ipreservations }}
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: block-reserved-calico-lb-ips-binding
+spec:
+  policyName: block-reserved-calico-lb-ips
+  validationActions: [Deny]
+{{- end }}

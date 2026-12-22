@@ -4,10 +4,11 @@
 imageVersionKubernetesEntrypoint: latest
 # name: value
 
+calicoLoadBalancer: false
+
 global:
   # tld: cloud.sap
   # region: cluster
-  # clusterDomain: cluster.local
   dbUser: keystone
   dbPassword: ""
 # registryAlternateRegion: keppel.$REGION.cloud.sap
@@ -33,6 +34,13 @@ run_db_migration: true
 # ignore invalid role assignments
 skipRepairRoleAssignments: false
 
+# Shared LDAP profiles and ccadmin definitions from secrets/global/values/domain-seeds.yaml,
+# followed by regional domain-seeds values, extend /etc/keystone/bootstrap.yaml.
+# Keystone uses keystoneBootstrap.ldapPassword for its secrets-injector reference.
+keystoneBootstrap: {}
+ldapDefaults: {}
+ldapProfiles: {}
+
 ## Affinity for pod assignment
 ## Ref: https://kubernetes.io/docs/concepts/configuration/assign-pod-node/#affinity-and-anti-affinity
 ##
@@ -57,7 +65,48 @@ osprofiler-redis:
   alerts:
     support_group: identity
 
+# Pod-level TLS termination in Apache.
+# tls.state is a state machine; allowed values, in order:
+#   disabled -> transition -> enabled (and back). Steps must be adjacent;
+#   going straight between disabled and enabled is refused. In transition the
+#   ingress and the pod TLS LoadBalancer both serve, so switches are downtime
+#   free. DNS is not managed by this chart: point the public endpoint at the
+#   LoadBalancer (global.keystone_external_ip) in Designate by hand when moving
+#   to enabled, and back to the ingress when moving to disabled.
+tls:
+  state: disabled
+  secretName: keystone-tls
+  # Per-region operator choices — all three are REQUIRED when TLS is serving
+  # (state: transition or enabled).
+  # There are no defaults; the operator must make an explicit choice.
+  # keyGeneration: go-crypto | hsm-entropy | hsm-full | tpm-entropy
+  # keyWrapping: none | vault-transit | hsm | tpm
+  # keyStorage: internal-k8s-secret | k8s-secret | vault-secret
+  #   internal-k8s-secret (recommended): key written directly to the K8s API; stays in-cluster, never in Git
+  #   k8s-secret: Secret manifest emitted for Git commit + GitOps operator review
+  # Escape hatch: allowInsecureStorage: true also passes --allow-insecure-storage to the binary,
+  #   permitting wrapping=none + storage=k8s-secret (development only)
+  allowInsecureStorage: false
+  lifecycle:
+    image: keppel.eu-de-1.cloud.sap/ccloud/tls-lifecycle-manager
+    imageTag: "20261019090505@sha256:be2184820a13ac9caa7aa55792add86487302302cf8bd62b14564b8fb137e557"
+  issuerName: digicert-issuer
+  issuerKind: ClusterIssuer
+  issuerGroup: certmanager.cloud.sap
+  keyAlgorithm: ECDSAP256
+  # Cron schedule for the weekly certificate rotation CronJob. Defaults are
+  # staggered across services (keystone runs an hour after barbican) so their
+  # rotations do not run at the same time and hit issuer rate limits.
+  rotationSchedule: "0 4 * * 1"
+  probe:
+    enabled: false
+    prometheus: kubernetes
+    module: http_200_403
+    interval: 60s
+    scrapeTimeout: 55s
+
 federation:
+  additional_trusted_dashboards: []
   oidc:
     enabled: false
     provider: ""
@@ -78,7 +127,7 @@ federation:
     iHaveAlreadyDeployedFederationChart: false
     spInit:
       image: keystone-saml-sp-init
-      imageTag: ""
+      imageTag: "20261210100909"
       # Three required axes for key lifecycle management.
       # All three must be set when federation.saml.enabled is true.
       # See keystone-saml-sp-init for available plugins.
@@ -96,7 +145,7 @@ federation:
       # dedicated ConfigMaps (keystone-saml-shibboleth-config and
       # keystone-saml-federation-saml-tenants) and are not configurable
       # via values; they are wired by name in deployment-api.yaml.
-      metadataConfigMap: ""           # IdP metadata files (XML)
+      metadataConfigMap: "keystone-saml-idp-metadata"  # IdP metadata files (XML)
       spKeySecretName: "keystone-saml-sp"  # Per-tenant SP key pairs (from federation chart)
 
 api:
@@ -196,7 +245,7 @@ api:
     port: "9102"
 
     image: 'shared-app-images/statsd-exporter'
-    imageTag: '0.28.0-latest'
+    imageTag: '0.31.0-latest'
     prefix: openstack
 
     resources:
@@ -247,12 +296,9 @@ api:
     minAvailable: 1
 
 cron:
-  image: "loci-keystone"
-  # imageTag: latest
-
   cronSchedule: "0 * * * *"
-
-  replicas: 1
+  # Grace period in days before deleting role assignments for missing users.
+  userToleranceDays: 14
 
   resources:
     requests:
@@ -261,13 +307,6 @@ cron:
     limits:
       memory: 3Gi
       cpu: 1000m
-
-  upgrades:
-    revisionHistory: 3
-    podReplacementStrategy: RollingUpdate
-    rollingUpdate:
-      maxUnavailable: 0
-      maxSurge: 3
 
 cache:
   expiration_time: 600
@@ -313,7 +352,10 @@ services:
     # let kubernetes.io/tls-acme manage tls certificates
     tlsacme: true
 
-    # x509 client certificate support
+    # x509 client certificate support.
+    # NOTE: `ca` is the client-certificate trust anchor, consumed by the
+    # nginx-ingress (auth-tls-secret) and by Apache (SSLCACertificateFile) when
+    # TLS terminates in the pod. The `ingress` path in this key name is legacy.
     x509:
       # ca: <your ca certificate>
       issuer_attribute: HTTP_SSL_CLIENT_I_DN
@@ -577,6 +619,24 @@ mysql_metrics:
         GROUP BY id_mapping.public_id
       values:
         - "user_count"
+    - name: openstack_local_user_last_active_at
+      help: Local user list based on last_active_at
+      labels:
+        - "user_id"
+        - "created_at"
+        - "last_active_at"
+        - "user_name"
+      query: |
+        SELECT
+          1 as user_count,
+          user.id as user_id,
+          user.created_at as created_at,
+          COALESCE(user.last_active_at, "No last_active_at timestamp") as last_active_at,
+          lu.name as user_name
+        FROM user
+        JOIN local_user AS lu ON lu.user_id = user.id
+      values:
+        - "user_count"
 rbac:
   enabled: true
 
@@ -585,6 +645,10 @@ watcher:
 
 lifesaver:
   enabled: true
+  # Credit deducted when token or S3/EC2 credential validation fails.
+  # Missing S3/EC2 access keys use this setting. HTTP 404 errors from other
+  # API requests use status_cost.
+  token_cost: "default:1,401:10,403:5,404:10,429:0"
 
 cors:
   enabled: true

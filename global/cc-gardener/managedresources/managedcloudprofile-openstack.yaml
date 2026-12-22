@@ -9,6 +9,8 @@ spec:
     type: openstack
     seedSelector:
       providerTypes: ["*"]
+    controlPlane:
+      allowZonePinning: true
     regions:
       {{- toYaml .Values.extensions.openstack.regions | nindent 6 }}
     kubernetes:
@@ -25,185 +27,23 @@ spec:
     {{- if .Values.extensions.openstack.machineCapabilities }}
     machineCapabilities: {{ toYaml .Values.extensions.openstack.machineCapabilities | nindent 4 }}
     {{- end }}
+    {{- $providerConfig := .Values.extensions.openstack.providerConfig }}
+    {{- if hasKey $providerConfig "keystoneURLs" }}
+    {{- fail "extensions.openstack.providerConfig.keystoneURLs is generated from extensions.openstack.regions and must not be set" }}
+    {{- end }}
+    {{- $keystoneURLs := list }}
+    {{- range $region := .Values.extensions.openstack.regions }}
+    {{- $keystoneURLs = append $keystoneURLs (dict "region" $region.name "url" (printf "https://identity-3.%s.cloud.sap/v3" $region.name)) }}
+    {{- end }}
     providerConfig:
       apiVersion: openstack.provider.extensions.gardener.cloud/v1alpha1
       kind: CloudProfileConfig
-      {{- if .Values.extensions.openstack.providerConfig.rescanBlockStorageOnResize }}
-      rescanBlockStorageOnResize: {{ .Values.extensions.openstack.providerConfig.rescanBlockStorageOnResize }}
-      {{- end }}
-      keystoneURLs:
-      {{- range $region := .Values.extensions.openstack.regions }}
-      - region: {{ $region.name | quote }}
-        url: "https://identity-3.{{ $region.name }}.cloud.sap/v3"
-      {{- end }}
-      constraints:
-        floatingPools:
-        - name: FloatingIP*
-          region: ap-ae-1
-        - name: FloatingIP*
-          region: ap-au-1
-        - name: FloatingIP*
-          region: ap-cn-1
-        - name: FloatingIP*
-          region: ap-jp-1
-        - name: FloatingIP*
-          region: ap-jp-2
-        - name: FloatingIP*
-          region: ap-sa-1
-        - name: FloatingIP*
-          region: ap-sa-2
-        - name: FloatingIP*
-          region: eu-de-1
-        - name: FloatingIP*
-          region: eu-de-2
-        - name: FloatingIP*
-          region: eu-nl-1
-        - name: FloatingIP*
-          region: la-br-1
-        - name: FloatingIP*
-          region: na-ca-1
-        - name: FloatingIP*
-          region: na-us-1
-        - name: FloatingIP*
-          region: na-us-2
-        - name: FloatingIP*
-          region: na-us-3
-          # from cloudprofile converged-cloud-cis
-        - name: cis-ciea-*
-          region: ap-ae-1
-        - name: cis-ciea-*
-          region: ap-au-1
-        - name: cis-ciea-*
-          region: ap-cn-1
-        - name: cis-ciea-*
-          region: ap-jp-1
-        - name: cis-ciea-*
-          region: ap-jp-2
-        - name: cis-ciea-*
-          region: ap-sa-1
-        - name: cis-ciea-*
-          region: ap-sa-2
-        - name: cis-ciea-*
-          region: eu-de-1
-        - name: cis-ciea-*
-          region: eu-de-2
-        - name: cis-ciea-*
-          region: eu-nl-1
-        - name: cis-ciea-*
-          region: la-br-1
-        - name: cis-ciea-*
-          region: na-ca-1
-        - name: cis-ciea-*
-          region: na-us-1
-        - name: cis-ciea-*
-          region: na-us-2
-        - name: cis-ciea-*
-          region: na-us-3
-        - name: cis-gmp-*
-          region: ap-ae-1
-        - name: cis-gmp-*
-          region: ap-au-1
-        - name: cis-gmp-*
-          region: ap-cn-1
-        - name: cis-gmp-*
-          region: ap-jp-1
-        - name: cis-gmp-*
-          region: ap-jp-2
-        - name: cis-gmp-*
-          region: ap-sa-1
-        - name: cis-gmp-*
-          region: ap-sa-2
-        - name: cis-gmp-*
-          region: eu-de-1
-        - name: cis-gmp-*
-          region: eu-de-2
-        - name: cis-gmp-*
-          region: eu-nl-1
-        - name: cis-gmp-*
-          region: la-br-1
-        - name: cis-gmp-*
-          region: na-ca-1
-        - name: cis-gmp-*
-          region: na-us-1
-        - name: cis-gmp-*
-          region: na-us-2
-        - name: cis-gmp-*
-          region: na-us-3
-        - name: cis-sni-*
-          region: eu-de-1
-        - name: cis-sni-*
-          region: eu-de-2
-          # from cloudprofile converged-cloud-neo
-        - name: neo-*
-          region: eu-de-1
-        - name: neo-gmp-*
-          region: ap-ae-1
-        - name: neo-gmp-*
-          region: ap-au-1
-        - name: neo-gmp-*
-          region: ap-cn-1
-        - name: neo-gmp-*
-          region: ap-jp-1
-        - name: neo-gmp-*
-          region: ap-jp-2
-        - name: neo-gmp-*
-          region: ap-sa-1
-        - name: neo-gmp-*
-          region: ap-sa-2
-        - name: neo-gmp-*
-          region: eu-de-1
-        - name: neo-gmp-*
-          region: eu-de-2
-        - name: neo-gmp-*
-          region: eu-nl-1
-        - name: neo-gmp-*
-          region: la-br-1
-        - name: neo-gmp-*
-          region: na-ca-1
-        - name: neo-gmp-*
-          region: na-us-1
-        - name: neo-gmp-*
-          region: na-us-2
-        - name: neo-gmp-*
-          region: na-us-3
-        - name: gmp-*
-          region: ap-ae-1
-        - name: gmp-*
-          region: ap-au-1
-        - name: gmp-*
-          region: ap-cn-1
-        - name: gmp-*
-          region: ap-jp-1
-        - name: gmp-*
-          region: ap-jp-2
-        - name: gmp-*
-          region: ap-sa-1
-        - name: gmp-*
-          region: ap-sa-2
-        - name: gmp-*
-          region: eu-de-1
-        - name: gmp-*
-          region: eu-de-2
-        - name: gmp-*
-          region: eu-nl-1
-        - name: gmp-*
-          region: la-br-1
-        - name: gmp-*
-          region: na-ca-1
-        - name: gmp-*
-          region: na-us-1
-        - name: gmp-*
-          region: na-us-2
-        - name: gmp-*
-          region: na-us-3
-        loadBalancerProviders:
-        - name: f5
-      machineImages:
-        {{- toYaml .Values.extensions.openstack.providerConfig.machineImages | nindent 8 }}
+      {{- toYaml (merge (dict "keystoneURLs" $keystoneURLs) $providerConfig) | nindent 6 }}
   {{- if .Values.extensions.kubernetesVersionUpdate }}
   kubernetesUpdate: {{ toYaml .Values.extensions.kubernetesVersionUpdate | nindent 4 }}
   {{- end }}
   machineImagesPaused: {{ .Values.extensions.openstack.machineImagesPaused }}
+  {{- if not .Values.extensions.openstack.machineImageUpdatesDisabled }}
   machineImageUpdates:
   - imageName: gardenlinux
     source:
@@ -222,6 +62,12 @@ spec:
           - {{ . }}
           {{- end }}
         {{- end }}
+        {{- if .Values.extensions.openstack.glance.requireAllRegions }}
+        requireAllRegions: {{ .Values.extensions.openstack.glance.requireAllRegions }}
+        {{- end }}
+        {{- if .Values.extensions.openstack.glance.parallel }}
+        parallel: {{ .Values.extensions.openstack.glance.parallel }}
+        {{- end }}
         projectName: {{ .Values.extensions.openstack.glance.projectName | quote }}
         projectDomainName: {{ .Values.extensions.openstack.glance.projectDomainName | quote }}
         username: {{ .Values.extensions.openstack.glance.username | quote }}
@@ -232,6 +78,13 @@ spec:
           key: password
     provider:
       openStack: {}
+    {{- if .Values.extensions.openstack.glance.minVersionForUpdate }}
+    minVersionForUpdate: {{ .Values.extensions.openstack.glance.minVersionForUpdate | quote }}
+    {{- end }}
+    {{- if .Values.extensions.openstack.glance.updateStrategy }}
+    updateStrategy: {{ .Values.extensions.openstack.glance.updateStrategy }}
+    {{- end }}
+  {{- end }}
 ---
 apiVersion: v1
 kind: Secret

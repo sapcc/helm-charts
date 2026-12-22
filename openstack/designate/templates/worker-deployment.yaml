@@ -10,8 +10,6 @@ metadata:
     type: backend
     component: worker
   annotations:
-    secret.reloader.stakater.com/reload: "{{ .Release.Name }}-secrets,{{ .Release.Name }}-secrets-rndc"
-    deployment.reloader.stakater.com/pause-period: "60s"
   {{- if .Values.vpa.set_main_container }}
     vpa-butler.cloud.sap/main-container: designate-worker
   {{- end }}
@@ -86,7 +84,7 @@ spec:
               - python3
               - /container.init/health-probe.py
               - --config-file
-              - /etc/designate/secrets.conf
+              - /etc/designate/designate.conf.d/secrets.conf
               - --config-file
               - /etc/designate/hostname.conf
               - --service-name
@@ -98,6 +96,8 @@ spec:
           volumeMounts:
             - mountPath: /designate-etc
               name: designate-etc
+            - mountPath: /etc/designate/designate.conf.d
+              name: designate-etc-confd
             - mountPath: /container.init
               name: container-init
             {{- include "utils.proxysql.volume_mount" . | indent 12 }}
@@ -106,18 +106,28 @@ spec:
         {{- tuple . .Values.worker_workers | include "utils.proxysql.container" | indent 8 }}
         {{- end }}
       volumes:
+        - name: designate-etc-confd
+          secret:
+            secretName: {{ .Release.Name }}-secrets
+            items:
+              - key: secrets.conf
+                path: secrets.conf
         - name: designate-etc
           projected:
             sources:
             - configMap:
                 name: designate-etc
             - secret:
-                name: {{ .Release.Name }}-secrets
-                items:
-                  - key: secrets.conf
-                    path: secrets.conf
-            - secret:
                 name: {{ .Release.Name }}-secrets-rndc
+                items:
+                {{- range $pool := .Values.bind_pools }}
+                  - key: {{ $pool.name }}.pool.rndc.key
+                    path: {{ $pool.name }}.pool.rndc.key
+                {{- if $pool.rndc.old_filename }}
+                  - key: {{ $pool.name }}.pool.rndc.key
+                    path: {{ $pool.rndc.old_filename }}
+                {{- end }}
+                {{- end }}
         - name: container-init
           configMap:
             name: designate-bin

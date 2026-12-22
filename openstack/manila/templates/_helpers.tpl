@@ -30,6 +30,21 @@ Define the Manila dependency services for kubernetes-entrypoint init container
   {{- .Release.Name }}-memcached
 {{- end }}
 
+{{/*
+keystone/neutron may live elsewhere than manila's namespace.
+- neutron: pinned to .Values.neutronNamespace (dedicated namespace, same cluster).
+- keystone: auth_url comes from utils' keystone_api_url_internal helper, which
+  resolves to the public URL by default (keystone may run in a different
+  cluster, where the in-cluster svc endpoint is unreachable). To use the
+  internal svc endpoint instead, set utils.keystone_api.internal.protocol/port
+  (http/5000) and .host (e.g. keystone.monsoon3.svc.cluster.local) in the
+  regional values.
+*/}}
+{{- define "neutron_api_endpoint_host_internal" -}}
+neutron-server.{{ .Values.neutronNamespace }}.svc.{{ .Values.global.clusterDNSSearchDomain | required "missing value for .Values.global.clusterDNSSearchDomain" }}
+{{- end -}}
+
+
 {{- define "job_name" }}
   {{- $name := index . 1 }}
   {{- with index . 0 }}
@@ -46,4 +61,13 @@ Define the Manila dependency services for kubernetes-entrypoint init container
     {{- $hash := empty .Values.proxysql.mode | ternary $bin $all | sha256sum }}
 {{- .Release.Name }}-{{ $name }}-{{ substr 0 4 $hash }}-{{ .Values.loci.imageVersion | required "Please set manila.loci.imageVersion" }}
   {{- end }}
+{{- end }}
+
+{{- define "manila.reloader.secrets" -}}
+{{- $ctx := .ctx -}}
+{{- $names := list (printf "%s-secrets" $ctx.Release.Name) -}}
+{{- if $ctx.Values.proxysql.mode -}}
+{{- $names = append $names (printf "%s-proxysql-etc" $ctx.Release.Name) -}}
+{{- end -}}
+{{- $names | join "," -}}
 {{- end }}

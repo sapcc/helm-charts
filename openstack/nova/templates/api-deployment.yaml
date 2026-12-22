@@ -55,7 +55,7 @@ spec:
       {{- include "utils.proxysql.pod_settings" . | nindent 6 }}
       hostname: nova-api
       initContainers:
-      {{- tuple . (dict "service" (include "nova.helpers.api_services" .) "jobs" (tuple . "db-migrate" | include "job_name")) | include "utils.snippets.kubernetes_entrypoint_init_container" | indent 6 }}
+      {{- tuple . (dict "service" (include "nova.helpers.api_services" .) "jobs" (tuple . "db-migrate" | include "nova.job_name")) | include "utils.snippets.kubernetes_entrypoint_init_container" | indent 6 }}
       {{- if .Values.proxysql.native_sidecar }}
       {{- tuple . .Values.api.config_file.DEFAULT.osapi_compute_workers | include "utils.proxysql.container" | indent 6 }}
       {{- end }}
@@ -91,6 +91,7 @@ spec:
           - name: PYTHONWARNINGS
             value: {{ .Values.python_warnings | quote }}
           {{- end }}
+          {{- include "utils.trust_bundle.env" . | indent 10 }}
           lifecycle:
             preStop:
               {{- include "utils.snippets.pre_stop_graceful_shutdown" . | indent 14 }}

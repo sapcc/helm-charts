@@ -9,6 +9,7 @@ metadata:
     cluster-type: sci-k8s-storage
     greenhouse.sap/owned-by: storage
     greenhouse.sap/shoot-grafter-transport: {{ default "greenhouse-prod-sci" $.Values.greenhouseShootGrafter }}
+    metadata.greenhouse.sap/region: {{ $region }}
     {{- with merge (default dict $cluster.extraLabels) (default dict $.Values.shootExtraLabels) }}
     {{- toYaml . | nindent 4 }}
     {{- end }}
@@ -18,7 +19,7 @@ spec:
     kind: CloudProfile
     name: ironcore-metal
   credentialsBindingName: metal-wi-{{ $region }}
-  seedName: mgmt-{{ $region }}
+  seedName: {{ default (printf "cp-%s" $region) $cluster.seedName }}
   region: {{ $region }}
   networking:
     pods: {{ default $.Values.networking.pods $cluster.networking.pods }}
@@ -31,7 +32,9 @@ spec:
       {{- if not $.Values.networking.overlay }}
       backend: bird
       {{- end }}
-      {{- if $.Values.networking.overlay }}
+      {{- if $cluster.networking.vethMTU }}
+      vethMTU: {{ $cluster.networking.vethMTU | quote }}
+      {{- else if $.Values.networking.overlay }}
       vethMTU: "8930"
       {{- else }}
       vethMTU: "8950"
@@ -136,6 +139,13 @@ spec:
                   {{- /* Skip /32 and /128 host routes - these are anycast VIPs that must be advertised via BGP */}}
                   {{- range $cluster.networking.externalServices }}
                   {{- if not (or (hasSuffix "/32" .cidr) (hasSuffix "/128" .cidr)) }}
+                  {{- /* Block non-pod nodes from re-exporting mesh-learned /32 LB routes to eBGP TOR peers */}}
+                  {{- if $.Values.networking.overlay }}
+                  - cidr: {{ .cidr }}
+                    matchOperator: In
+                    action: Reject
+                    source: RemotePeers
+                  {{- end }}
                   - cidr: {{ .cidr }}
                     matchOperator: Equal
                     action: Reject

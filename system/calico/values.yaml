@@ -48,6 +48,10 @@ bgp:
   serviceExternalIPs:
     - 1.2.3.4/32
 
+ipreservation:
+  enabled: false
+  ipreservations: []
+
 vxlan:
   enabled: false
   mode: Never
@@ -70,11 +74,14 @@ typha:
   affinity: {}
 
 kubeControllers:
-  replicas: 2
+  # Must stay 1: kube-controllers has no leader election. With more replicas the
+  # loadbalancer controller races and pool-assigned Services get multiple IPs.
+  replicas: 1
   resources: {}
   nodeSelector: {}
   tolerations: []
   affinity: {}
+  enabledControllers: ""
 
 images:
   calicoNode:

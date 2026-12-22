@@ -11,7 +11,7 @@ metadata:
     type: api
     component: glance
   annotations:
-    secret.reloader.stakater.com/reload: "{{ .Release.Name }}-secrets"
+    secret.reloader.stakater.com/reload: {{ include "glance.reloader.secrets" (dict "ctx" .) | quote }}
     deployment.reloader.stakater.com/pause-period: "60s"
 spec:
   replicas: {{ .Values.replicas }}
@@ -50,7 +50,7 @@ spec:
       {{ include "utils.proxysql.pod_settings" . | indent 6 }}
       {{- tuple . (dict "name" "glance") | include "utils.topology.constraints" | indent 6 }}
       initContainers:
-      {{- tuple . (dict "jobs" (tuple . "migration-job" | include "job_name") "service" (include "glance.service_dependencies" .)) | include "utils.snippets.kubernetes_entrypoint_init_container" | indent 6 }}
+      {{- tuple . (dict "jobs" (tuple . "migration" | include "glance.job_name") "service" (include "glance.service_dependencies" .)) | include "utils.snippets.kubernetes_entrypoint_init_container" | indent 6 }}
       {{- if .Values.proxysql.native_sidecar }}
       {{- tuple . (add .Values.rpc_workers .Values.workers) | include "utils.proxysql.container" | indent 6 }}
       {{- end }}

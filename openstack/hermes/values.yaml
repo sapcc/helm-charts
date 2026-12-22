@@ -11,7 +11,7 @@ global:
   gardener:
     enabled: false
   
-hermes_image_version_logstash: "20260608182629"
+hermes_image_version_logstash: "20261117145555"
       
 owner-info:
   support-group: observability
@@ -30,6 +30,30 @@ hermes:
   logstash_enabled: true      # Deploy Logstash pipeline (deployment, service, configmap, secret)
   keystone_seed_enabled: true # Deploy Keystone OpenstackSeed
 
+  # Keystone id of hermes@Default in this region, as a quoted string (an unquoted
+  # all-digit or 1234e5-style id gets parsed as a number). Get it with:
+  #   openstack user show hermes --domain Default -f value -c id
+  # Required to enable dataplane for a project; the env is only rendered when set.
+  dataplane_writer_user_id: ""
+  dataplane_swift_service_type: "object-store-ceph"
+  # Project-owned audit objects, two switches, turned on in this order:
+  # 1. dataplane_assign_writer_role: on enable, hermes-api gives hermes@Default
+  #    objectstore_admin in the project when it isn't effective there yet
+  #    (iaas- domains; the Keystone seed grants it inherited on every other
+  #    domain wherever logRouter.enabled). Projects in iaas- domains that were
+  #    enabled before need, before step 2, one re-enable by a project admin
+  #    (same body, current target_bucket) or a cloud admin grant per domain:
+  #    openstack role add --user hermes --user-domain Default
+  #      --domain <iaas-domain> --inherited objectstore_admin
+  # 2. dataplane_project_scoped_writes: log-router writes customer audit objects
+  #    with a token scoped to the customer project, so Ceph makes that project
+  #    the owner of every object. A project without the role has its events
+  #    dropped. Needs step 1 (the chart fails otherwise). Off: objects are owned
+  #    by the writerProject (cloud_admin). Objects written before need one
+  #    bucket chown.
+  dataplane_assign_writer_role: false
+  dataplane_project_scoped_writes: false
+
   debug: 0
   insecure: 0
   name: hermes
@@ -38,6 +62,26 @@ hermes:
     port: 5672
     user: rabbitmq
     queue_name: "notifications.info"
+    # notifications.info is declared non-durable by its publishers and can't be
+    # changed in place (RabbitMQ 4.3 only allows it through the deprecated
+    # transient_nonexcl_queues feature), so services move to this durable
+    # queue over time and logstash reads both. oslo.messaging publishes to
+    # <topic>.<priority>, so oslo publishers reach it with topics = hermes at
+    # the audit priority, from a config whose own [oslo_messaging_rabbit] has
+    # amqp_durable_queues = true (it applies to every transport built from that
+    # config, so never set it in a config that also drives the service's RPC:
+    # keystone has none, audit middleware in nova, neutron and others does) and
+    # a control exchange no non-durable publisher declares on that broker;
+    # go-bits uses the queue name directly.
+    # Publishers must declare it exactly as logstash does: durable, not
+    # auto-delete, not exclusive, no arguments (classic queue). Anything else
+    # gets PRECONDITION_FAILED. Messages survive a broker restart only if they
+    # are sent persistent (delivery_mode 2); logstash acks once an event is in
+    # its in-memory queue, so a killed logstash pod still loses in-flight events.
+    # Don't disable once a publisher has moved, the queue would have no consumer.
+    durable_queue:
+      enabled: true
+      name: "hermes.audit"
     # hostnames are derived from this template using the key of the targets entry
     host_template: "%s-rabbitmq-notifications.monsoon3"
 
@@ -71,6 +115,15 @@ logstash:
   debug: false
   swift: true
   audit: true
+  # Octobus HTTP audit forwarding.
+  # On by default so existing regions keep their current behavior. Override to
+  # false in region secrets for regions that must not ship audit events to
+  # Octobus (e.g. eu-de-1, eu-de-3 — Fortlogs SIEM via the kafka output below
+  # remains the audit sink for those regions).
+  # Gates only the Octobus http output; the audit filter chain and the kafka
+  # (Fortlogs) output are independent.
+  octobus:
+    enabled: true
   # Kafka output mirroring the Octobus audit filter.
   # Off by default; enable per-region. Public-CA server cert.
   # global.forwarding.kafka.bootstrap_servers must be set in region secrets
@@ -343,6 +396,21 @@ logRouter:
     # ccadmin/cloud_admin for cross-account access, then switches to this account
     # for admin writes. Must be set when swift.enabled=true.
     adminProjectID: ""
+    # Project log-router's main token is scoped to. With
+    # hermes.dataplane_project_scoped_writes on, customer objects are written
+    # with a token scoped to the customer project instead, and this scope is
+    # only used for the fallback container, readiness, the check that tells a
+    # missing writer role apart from a broken main login, and
+    # migrate-dataplane-acl. The defaults keep the
+    # cloud_objectstore_admin scope. Switch to hermes-dataplane / Default
+    # (objectstore_admin) only after the log-router and hermez images with
+    # customer-owned bucket support are deployed and `migrate-dataplane-acl --apply`
+    # has granted the writer read+write on every bucket in the region (the Ceph
+    # chown is NOT a prerequisite). Rollback: set back to cloud_admin / ccadmin.
+    # hermes@Default must keep cloud_objectstore_admin on ccadmin/cloud_admin,
+    # because migrate-dataplane-acl uses that scope.
+    writerProject: "cloud_admin"
+    writerProjectDomain: "ccadmin"
 
   wal:
     storage: 10Gi
@@ -369,7 +437,10 @@ hermes-postgresql:
     # SELECT on dataplane_config to this login user.
     log-router: {}
   config:
-    max_connections: 64
+    # hermez 16 + per log-router replica 10 config + 32 shard lock connections
+    # (LOG_ROUTER_SHARD_LOCK_MAX_CONNS), plus a hermez rolling update: 116 of
+    # the 122 left after reserved and superuser connections.
+    max_connections: 128
   persistence:
     enabled: true
     size: 10Gi

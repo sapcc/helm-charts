@@ -4,7 +4,7 @@ context_is_admin: role:cloud_compute_admin
 
 owner_or_no_project: project_id:%(project_id)s or ccloud_no_project_id_in_target:True
 member: role:member and rule:owner_or_no_project
-viewer: (role:compute_viewer and rule:owner_or_no_project) or role:cloud_compute_viewer 
+viewer: (role:compute_viewer and rule:owner_or_no_project) or role:cloud_compute_viewer
 admin: (role:compute_admin or role:compute_admin_wsg) and rule:owner_or_no_project
 context_is_compute_admin: rule:context_is_admin or rule:admin
 context_is_editor: rule:context_is_compute_admin or rule:member
@@ -14,6 +14,7 @@ compute_admin_all: role:compute_admin or role:cloud_compute_admin
 context_is_quota_admin: role:resource_service
 context_is_cloud_viewer: role:cloud_compute_viewer
 context_is_cloud_compute_migrate: role:cloud_compute_migrate
+context_is_project_flavor_permission_admin: rule:context_is_admin or (role:compute_admin and project_domain_id:%(project_domain_id)s and project_id:%(project_id)s)
 
 
 ### Upstream base rules
@@ -407,6 +408,36 @@ os_compute_api:os-flavor-manage:update: rule:context_is_admin
 #   DELETE /flavors/{flavor_id}
 #os_compute_api:os-flavor-manage:delete: rule:system_admin_api
 os_compute_api:os-flavor-manage:delete: rule:context_is_admin
+
+# List flavor permission rules for the context project. Include context project
+# permission annotations in flavor detail/show responses and allow filtering
+# flavor index/detail by context project permission
+#   GET /flavor-permission-rules
+#   GET /flavors
+#   GET /flavors/detail
+#   GET /flavors/{flavor_id}
+# os_compute_api:os-flavor-permission-rules:index:project: rule:context_is_admin
+os_compute_api:os-flavor-permission-rules:index:project: rule:compute_admin_all
+
+# Show a project-scoped flavor permission rule
+#   GET /flavor-permission-rules/{id}
+# os_compute_api:os-flavor-permission-rules:show:project: rule:context_is_admin
+os_compute_api:os-flavor-permission-rules:show:project: rule:context_is_project_flavor_permission_admin
+
+# Create a project-scoped flavor permission rule
+#   POST /flavor-permission-rules
+# os_compute_api:os-flavor-permission-rules:create:project: rule:context_is_admin
+os_compute_api:os-flavor-permission-rules:create:project: rule:context_is_project_flavor_permission_admin
+
+# Delete a project-scoped flavor permission rule
+#   DELETE /flavor-permission-rules/{id}
+# os_compute_api:os-flavor-permission-rules:delete:project: rule:context_is_admin
+os_compute_api:os-flavor-permission-rules:delete:project: rule:context_is_project_flavor_permission_admin
+
+# Update a project-scoped flavor permission rule
+#   PUT /flavor-permission-rules/{id}
+# os_compute_api:os-flavor-permission-rules:update:project: rule:context_is_admin
+os_compute_api:os-flavor-permission-rules:update:project: rule:context_is_project_flavor_permission_admin
 
 # List all hypervisors.
 #   GET /os-hypervisors

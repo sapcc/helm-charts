@@ -1,5 +1,4 @@
 # Info
-This chart includes three local charts
-- netapp-cap-exporter: capacity metrics using https://github.com/sapcc/netapp-api-exporter
-- netapp-perf-exporter: performance metrics using NetApp Harvest 1.0
+This chart includes two local charts
 - netapp-harvest-exporter: both capacity and performance metrics using NetApp Harvest 2
+- netapp-metrics-federation: federates the exporter metrics to the target Prometheus

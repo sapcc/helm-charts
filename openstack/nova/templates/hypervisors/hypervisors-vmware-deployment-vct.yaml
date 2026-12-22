@@ -16,6 +16,8 @@ template: |
     {%- set cell_name = 'cell1' %}
   {%- elif 'cell-' + availability_zone in cells %}
     {%- set cell_name = 'cell-' + availability_zone %}
+  {%- elif availability_zone in cells %}
+    {%- set cell_name = availability_zone %}
   {%- elif 'cell-' + vcenter_name in cells %}
     {%- set cell_name = 'cell-' + vcenter_name %}
   {%- else %}
@@ -96,6 +98,7 @@ template: |
           - name: PYTHONWARNINGS
             value: {{ .Values.python_warnings | quote }}
           {{- end }}
+          {{- include "utils.trust_bundle.env" . | indent 10 }}
           {{- if .Values.pod.resources.hv_vmware }}
           resources:
 {{ toYaml .Values.pod.resources.hv_vmware | indent 12 }}
