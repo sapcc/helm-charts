@@ -1,3 +1,4 @@
+{{- if .Values.networkPolicy.enabled }}
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -11,16 +12,15 @@ spec:
     - Egress
   ingress: []
   egress:
-    - to:
-        - namespaceSelector: {}
-          podSelector:
-            matchLabels:
-              k8s-app: kube-dns
-      ports:
+    - ports:
         - protocol: UDP
           port: 53
         - protocol: TCP
           port: 53
+      {{- with .Values.networkPolicy.dns.to }}
+      to:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
@@ -42,4 +42,5 @@ spec:
       ports:
         - protocol: TCP
           port: {{ index $parts 1 }}
+{{- end }}
 {{- end }}

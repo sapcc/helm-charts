@@ -15,6 +15,22 @@ envoy:
   # Container resource requests/limits (e.g. {requests: {memory: 128Mi}, limits: {memory: 256Mi}}).
   resources: {}
 
+networkPolicy:
+  # Render the NetworkPolicy. It is only a coarse guardrail on top of the
+  # in-pod iptables + Envoy sandbox; disable it if your cluster's networking
+  # does not fit the defaults below.
+  enabled: true
+  dns:
+    # Destinations the agent may reach on port 53 (UDP/TCP). Defaults to the
+    # kube-dns pods. Set to [] to allow DNS to any destination, e.g. on clusters
+    # with node-local-dns, where DNS is answered by a hostNetwork daemon on the
+    # node instead of a pod labeled k8s-app=kube-dns.
+    to:
+      - namespaceSelector: {}
+        podSelector:
+          matchLabels:
+            k8s-app: kube-dns
+
 iptables:
   image: alpine:3.22.1
   imagePullPolicy: IfNotPresent

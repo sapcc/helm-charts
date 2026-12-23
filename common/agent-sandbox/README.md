@@ -126,5 +126,8 @@ ALLOW sni=opencode.ai dst=172.65.90.22:443 bytes_tx=13342 bytes_rx=33792
 - `*.example.com` matches subdomains only, not `example.com` itself — list both if needed
 - SNI/Host based, no TLS decryption
 - ECH or missing SNI fails closed
-- NetworkPolicy is only a coarse guardrail; Envoy enforces domains
+- NetworkPolicy is only a coarse guardrail; Envoy enforces domains. It can be
+  turned off with `networkPolicy.enabled=false`. If DNS is served by
+  node-local-dns, set `networkPolicy.dns.to=[]` so DNS on port 53 may go to
+  any destination.
 - only the init container gets `NET_ADMIN`
