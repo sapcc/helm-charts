@@ -2,6 +2,12 @@
 
 This file is used to list changes made in each version of the common chart rabbitmq.
 
+## 0.27.1 - 2026/12/23
+
+- RabbitMQ [4.4.2 Release notes](https://github.com/rabbitmq/rabbitmq-server/releases/tag/v4.4.2)
+- `rabbitmq-user-credential-updater` updated to `20261223092006` version
+- Chart version bumped
+
 ## 0.27.0 - 2026/11/23
 
 - RabbitMQ [4.4.1 Release notes](https://github.com/rabbitmq/rabbitmq-server/releases/tag/v4.4.1)
