@@ -50,7 +50,7 @@ quota_zone_records = {{ .Values.quota_zone_records | default 0 }}
 quota_recordset_records = {{ .Values.quota_recordset_records | default 20 }}
 quota_api_export_size = {{ .Values.quota_api_export_size | default 1000 }}
 
-admin_roles = dns_service_admin
+admin_roles = cloud_dns_admin
 
 rpc_response_timeout = {{ .Values.rpc_response_timeout | default .Values.global.rpc_response_timeout | default 300 }}
 
