@@ -1,3 +1,4 @@
+{{- if include "volume-claims.render" (list . "db-nova-api-pvc") }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -13,3 +14,4 @@ spec:
     requests:
       {{- $region := .Values.global.region | required ".Values.global.region missing" }}
       storage: {{ if $region | regexMatch "^(?:ap-au-1|eu-de-[12]|eu-nl-1|na-us-1)$" -}} 100Gi {{- else -}} 50Gi {{- end }}
+{{- end }}

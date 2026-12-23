@@ -1,3 +1,4 @@
+{{- if include "volume-claims.render" (list . "db-placement-pvc") }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -13,3 +14,4 @@ spec:
     requests:
       {{- $region := .Values.global.region | required ".Values.global.region missing" }}
       storage: {{ if $region | regexMatch "^(?:qa-de-2|qa-de-3)$" -}} 1Gi {{- else -}} 10Gi {{- end }}
+{{- end }}

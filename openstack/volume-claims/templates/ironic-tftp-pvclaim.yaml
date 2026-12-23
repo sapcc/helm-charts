@@ -1,3 +1,4 @@
+{{- if include "volume-claims.render" (list . "ironic-tftp-pvclaim") }}
 ---
 apiVersion: v1
 kind: PersistentVolumeClaim
@@ -14,3 +15,4 @@ spec:
     requests:
       {{- $region := .Values.global.region | required ".Values.global.region missing" }}
       storage: {{ if $region | regexMatch "^(?:ap-au-1|eu-nl-1)$" -}} 1Gi {{- else -}} 100Gi {{- end }}
+{{- end }}
