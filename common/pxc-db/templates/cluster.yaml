@@ -195,7 +195,7 @@ spec:
   users:
   {{- range $key, $values := .Values.users }}
     {{- if and $values.password (not (and (hasKey $values "enabled") (eq (typeOf $values.enabled) "bool") (eq $values.enabled false))) }}
-    - name: {{ $values.name }}
+    - name: {{ required (printf "users.%s.name must be set, the operator creates the database user under this name" $key) $values.name }}
       hosts: []
       passwordSecretRef:
         name: pxc-db-{{$.Values.name}}-custom-users-secret
