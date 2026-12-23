@@ -368,3 +368,11 @@ Params:
   {{- $params := dict "target" "service_user" "users" $su.users "defaultUsers" $defaultUsers "key" "password" }}
   {{- include "nova.helpers.default_user_value" $params }}
 {{- end }}
+
+{{- /*
+  The preStop sleep (utils.snippets.pre_stop_graceful_shutdown) counts against the grace period.
+*/ -}}
+{{- define "nova.helpers.api_termination_grace_period_seconds" }}
+  {{- $preStopSleep := coalesce .Values.shutdownDelaySeconds .Values.global.shutdownDelaySeconds 10 }}
+  {{- add $preStopSleep .Values.api.config_file.DEFAULT.graceful_shutdown_timeout 5 }}
+{{- end }}
