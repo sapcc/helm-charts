@@ -4,6 +4,18 @@ kind: Deployment
 apiVersion: apps/v1
 metadata:
   name: {{ $fullname }}
+  {{- if .Values.redisPassword }}
+  # Rolls this Deployment when the password Secret changes in place: the
+  # checksum/secrets pod annotation only tracks the chart value
+  # .Values.redisPassword, so a Secret patched by secrets-injector after a
+  # Vault rotation would leave the pod running the old password. Explicit
+  # secret.reloader.stakater.com/reload form (as in common/mariadb and
+  # common/mysql_metrics): does not rely on the Secret being annotated.
+  # Not set for <fullname>-user-default: that Secret is created by the
+  # generate-secrets init container of this pod, not by the chart.
+  annotations:
+    secret.reloader.stakater.com/reload: {{ $fullname }}
+  {{- end }}
 spec:
 {{- if .Values.persistence.enabled }}
   strategy:
