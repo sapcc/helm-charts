@@ -24,6 +24,11 @@ spec:
         gardenClusterAddress: https://api.virtual.{{ $cluster.landscapeName }}.persephone.{{ $gardenRegion }}.cloud.sap
       logging:
         enabled: true
+{{- if $cluster.etcdConfig }}
+      # Optional, per seed: etcd-druid settings, e.g. featureGates.UpgradeEtcdVersion. Unset keeps gardenlet's defaults.
+      etcdConfig:
+{{ toYaml $cluster.etcdConfig | indent 8 }}
+{{- end }}
       seedConfig:
         metadata:
           labels:
