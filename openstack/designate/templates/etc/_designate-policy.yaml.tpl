@@ -1,4 +1,4 @@
-admin: rule:context_is_cloud_admin or is_admin:True
+admin: rule:context_is_cloud_admin or role:admin
 primary_zone: target.zone_type:SECONDARY
 
 owner: project_id:%(tenant_id)s
