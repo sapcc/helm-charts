@@ -7,23 +7,28 @@
 #   render time. The chart MUST NOT declare a default for `mode` — the operator
 #   rejects any render whose user values contain `mode`.
 #
-#   Per-mode subchart flags are supplied via the DualDeploymentOperator CR:
+#   Per-mode subchart flags are supplied via the DualDeploymentOperator CR
+#   (0.8.1 subchart schema — note: `manager.enabled`, not `controllerManager.enable`):
 #     spec.source.helm.seedValues:
 #       metal-operator-core:
-#         controllerManager: { enable: false }   # chart owns the Deployment
-#         crd:               { enable: false }
-#         rbac:              { enable: false }
-#         webhook:           { enable: false }
-#         certmanager:       { enable: false }
-#         networkPolicy:     { enable: false }
+#         manager:        { enabled: false }   # chart owns the Deployment
+#         serviceAccount: { enabled: false }
+#         crd:            { enabled: false }
+#         webhook:        { enabled: false }
+#         certManager:    { enabled: false }
+#         networkPolicy:  { enabled: false }
+#         metrics:        { enabled: false }
 #     spec.source.helm.shootValues:
 #       metal-operator-core:
-#         controllerManager: { enable: false }   # chart owns the Deployment
-#         crd:               { enable: true }
-#         rbac:              { enable: true }
-#         webhook:           { enable: true }
-#         certmanager:       { enable: false }
-#         networkPolicy:     { enable: false }
+#         manager:        { enabled: false }   # chart owns the Deployment
+#         serviceAccount: { enabled: false }
+#         crd:            { enabled: true }
+#         webhook:        { enabled: true }
+#         certManager:    { enabled: false }
+#         networkPolicy:  { enabled: false }
+#         metrics:        { enabled: false }
+#         # 0.8.1 RBAC manager-role + leader-election always render with the
+#         # subchart (no top-level toggle); shoot wants them, so no extra flag.
 #
 # =============================================================================
 
@@ -36,22 +41,46 @@ fullnameOverride: metal-operator
 # NEVER set controllerManager.enable=true here — this chart owns the Deployment.
 # ---------------------------------------------------------------------------
 metal-operator-core:
-  controllerManager:
-    enable: false
+  # Dependency-level gate (Chart.yaml `condition: metal-operator-core.enabled`).
+  # OFF by default; the CR flips it ON for shoot only. Seed keeps it off so the
+  # subchart renders NOTHING (DDO owns the seed workload + webhook-injector).
+  enabled: false
+  # load-bearing: upstream 0.8.x RBAC/SA names derive from metal-operator.fullname,
+  # so the subchart needs its OWN fullnameOverride (a parent top-level
+  # fullnameOverride is NOT propagated into a subchart). Without this the subchart
+  # renders release-name-prefixed names and breaks shoot-render parity with the
+  # live legacy objects (SA metal-operator-controller-manager, ClusterRole
+  # metal-operator-manager-role). At 0.6.2 names were hardcoded literals so this
+  # was unnecessary; the 0.8.1 restructure made it required.
+  fullnameOverride: metal-operator
+  # 0.8.1 subchart value schema (renamed from the 0.6.2 `.enable` keys).
+  # ALL subchart renders OFF by default; the CR's seedValues/shootValues flip
+  # the per-mode ones on. 0.8.1 defaults manager/serviceAccount/crd/metrics/
+  # certManager/webhook .enabled=true, so each MUST be set false explicitly or
+  # the subchart leaks its whole object set onto the seed.
+  manager:
+    enabled: false
+  serviceAccount:
+    enabled: false
   crd:
-    enable: false
-  rbac:
-    enable: false
+    enabled: false
   webhook:
-    enable: false
-  certmanager:
-    enable: false
+    enabled: false
+  certManager:
+    enabled: false
   networkPolicy:
-    enable: false
+    enabled: false
   metrics:
-    enable: false
+    enabled: false
   prometheus:
-    enable: false
+    enabled: false
+  # 0.8.1 RBAC has no top-level enabled toggle: manager-role + leader-election
+  # ClusterRole/Role always render once the subchart renders. The per-resource
+  # admin/editor/viewer helper roles are gated here (default off, as the live
+  # 0.6.2 shoot render did NOT depend on them for the operator identity).
+  rbac:
+    helpers:
+      enabled: false
 
 # ---------------------------------------------------------------------------
 # webhook-injector sidecar (r7 target-patch mode)
@@ -188,11 +217,33 @@ macdb:
 # metal-registry Service (seed)
 # ---------------------------------------------------------------------------
 metalRegistryService:
+  # Registry discovery server was dropped upstream (metal-operator PR #1152
+  # removed the Initial->Discovery boot flow), so the Service + Ingress are
+  # disabled by default. Mirrors legacy metal-operator-remote #13540.
+  enabled: false
   ports:
     - port: 10000
       protocol: TCP
       targetPort: 10000
   type: ClusterIP
+
+# ---------------------------------------------------------------------------
+# metaldata DaemonSet (seed-local, mode=seed) — see templates/metaldata.yaml
+# Mirrors the upstream metal-operator 0.8.x metaldata DaemonSet. Runs on the
+# control-plane-hosting seed (as in legacy system/metal-operator-remote and live
+# prod); its RBAC is delivered to the shoot by the subchart. Default image is
+# GHCR; the keppel mirror is set per-cluster via the CR values.
+# ---------------------------------------------------------------------------
+metaldata:
+  enabled: true
+  image:
+    repository: ghcr.io/ironcore-dev/metaldata
+    tag: sha-7f387b6
+    pullPolicy: IfNotPresent
+  additionalLabels: {}
+  extraEnv: []
+  extraVolumeMounts: []
+  extraVolumes: []
 
 # ---------------------------------------------------------------------------
 # Global values — per-cluster, supplied via CR values
