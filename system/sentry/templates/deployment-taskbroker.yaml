@@ -1,0 +1,63 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ template "sentry.fullname" . }}-taskbroker
+  labels:
+    app: {{ template "sentry.fullname" . }}
+    chart: "{{ .Chart.Name }}-{{ .Chart.Version | replace "+" "_" }}"
+    release: "{{ .Release.Name }}"
+    heritage: "{{ .Release.Service }}"
+    alert-tier: os
+    alert-service: sentry
+spec:
+  revisionHistoryLimit: {{ .Values.revisionHistoryLimit }}
+  replicas: 1
+  selector:
+    matchLabels:
+      app: {{ template "sentry.fullname" . }}
+      release: "{{ .Release.Name }}"
+      role: taskbroker
+  template:
+    metadata:
+      labels:
+        app: {{ template "sentry.fullname" . }}
+        release: "{{ .Release.Name }}"
+        role: taskbroker
+    spec:
+      {{- if .Values.images.taskbroker.imagePullSecrets }}
+      imagePullSecrets:
+{{ toYaml .Values.images.taskbroker.imagePullSecrets | indent 8 }}
+      {{- end }}
+      containers:
+      - name: {{ .Chart.Name }}-taskbroker
+        image: "{{ template "taskbroker.image" . }}"
+        imagePullPolicy: {{ default "IfNotPresent" .Values.images.taskbroker.pullPolicy }}
+        command: ["/opt/taskbroker", "-c", "/etc/taskbroker/config.yml"]
+        env:
+        - name: TASKBROKER_DB_PATH
+          value: /opt/sqlite/taskbroker-activations.sqlite
+        - name: TASKBROKER_GRPC_ADDRESS
+          value: "0.0.0.0:50051"
+        ports:
+        - containerPort: 50051
+          name: grpc
+        volumeMounts:
+        - mountPath: /opt/sqlite
+          name: taskbroker-sqlite
+        - mountPath: /etc/taskbroker
+          name: taskbroker-config
+          readOnly: true
+        livenessProbe:
+          tcpSocket:
+            port: 50051
+          initialDelaySeconds: 10
+          periodSeconds: 10
+          failureThreshold: 3
+        resources:
+{{ toYaml .Values.sentry.taskbroker.resources | indent 12 }}
+      volumes:
+      - name: taskbroker-sqlite
+        emptyDir: {}
+      - name: taskbroker-config
+        configMap:
+          name: {{ template "sentry.fullname" . }}-taskbroker
