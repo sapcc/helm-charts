@@ -3,7 +3,7 @@ owner-info:
   helm-chart-url: https://github.com/sapcc/helm-charts/tree/master/system/argora-operator-remote
 
 managedResources:
-  enabled: true
+  enabled: false
 
 argora-operator-core:
   # nameOverride: ""
@@ -22,8 +22,6 @@ argora-operator-core:
     #   - --zap-log-level=debug
 
     env:
-      - name: KUBERNETES_SERVICE_HOST
-        value: "apiserver-url"
       - name: ENABLE_WEBHOOKS
         value: "false"
       - name: KUBERNETES_CLUSTER_DOMAIN
@@ -65,23 +63,10 @@ argora-operator-core:
     - name: secret-volume
       secret:
         secretName: argora-remote-secret
-    - name: remote-kubeconfig
-      secret:
-        secretName: argora-operator-remote-kubeconfig
-        items:
-        - key: token
-          path: token
-        - key: bundle.crt
-          path: ca.crt
     extraVolumeMounts:
     - mountPath: /etc/credentials
       name: secret-volume
       readOnly: true
-    - name: remote-kubeconfig
-      mountPath: /var/run/secrets/kubernetes.io/serviceaccount
-      readOnly: true
-
-    serviceAccountName: default
 
   rbac:
     enabled: false
