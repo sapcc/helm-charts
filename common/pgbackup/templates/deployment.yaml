@@ -4,7 +4,6 @@
 {{- if .Values.use_alternate_region -}}
   {{- $registry = .Values.global.registryAlternateRegion | required "missing value for .Values.global.registryAlternateRegion" -}}
 {{- end -}}
-{{- $db_name  := .Values.database.name                   | default .Release.Name -}}
 {{- $db_host  := .Values.database.host                   | default (printf "%s-postgresql" .Release.Name) -}}
 
 apiVersion: apps/v1
@@ -12,6 +11,8 @@ kind: Deployment
 
 metadata:
   name: "{{ .Release.Name }}-pgbackup"
+  annotations:
+    secret.reloader.stakater.com/reload: {{ .Release.Name }}-pguser-backup
 
 spec:
   replicas: 1
@@ -76,6 +77,10 @@ spec:
                 secretKeyRef:
                   name: "{{ .Release.Name }}-pguser-backup"
                   key: postgres-password
+            {{- if .Values.global.postgresTLS.enabled }}
+            - name: PGSSLMODE
+              value: {{ .Values.global.postgresTLS.sslmode | quote }}
+            {{- end }}
           ports:
           - name: metrics
             containerPort: 9188

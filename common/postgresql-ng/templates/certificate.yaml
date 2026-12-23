@@ -1,0 +1,29 @@
+{{- if and (or .Values.tls.enabled .Values.global.postgresTLS.enabled) (not .Values.tls.server.secretName) }}
+{{- with .Values.tls.server.certManager }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "postgres.fullname" $ }}-server
+  labels:
+    app: {{ include "postgres.fullname" $ }}
+spec:
+  secretName: {{ include "postgresql-ng.tls.server.secretName" $ }}
+  {{- with .dnsNames }}
+  dnsNames: {{ toYaml . | nindent 4 }}
+  {{- end }}
+  duration: {{ .duration | quote }}
+  renewBefore: {{ .renewBefore | quote }}
+  privateKey:
+    algorithm: {{ .privateKey.algorithm }}
+    size: {{ .privateKey.size }}
+    rotationPolicy: {{ .privateKey.rotationPolicy }}
+  usages:
+    - digital signature
+    - key encipherment
+    - server auth
+  issuerRef:
+    name: {{ .issuerRef.name | quote }}
+    kind: {{ .issuerRef.kind | default "Issuer" | quote }}
+    group: {{ .issuerRef.group | default "cert-manager.io" | quote }}
+{{- end }}
+{{- end }}

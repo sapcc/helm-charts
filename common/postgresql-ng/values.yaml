@@ -1,5 +1,9 @@
-# If enabled, image references use `.Values.registryAlternateRegion` instead of `.Values.registry`.
+# If enabled, image references use `.Values.global.registryAlternateRegion` instead of `.Values.global.registry`.
 useAlternateRegion: false
+
+global:
+  postgresTLS:
+    enabled: false
 
 debug: false
 
@@ -29,6 +33,56 @@ config:
   max_connections: 100
 
   random_page_cost: 1.1
+
+# Optional TLS support. Disabled by default so existing consumers keep their
+# current authentication and connection behavior.
+tls:
+  # set this for standalone use; within a release, global.postgresTLS.enabled is the single switch
+  enabled: false
+  # sslmode for the release's API; empty uses global.postgresTLS.sslmode (default verify-full)
+  sslmode: ""
+  # Minimum TLS protocol version accepted from clients. TLSv1.3 is the
+  # default (2026 best practice; all supported clients are modern). Lower to
+  # TLSv1.2 only for legacy clients — the cipher list then restricts to AEAD
+  # suites with forward secrecy.
+  minProtocolVersion: TLSv1.3
+
+  server:
+    # Name of an existing Secret containing tls.crt and tls.key. When empty
+    # (the default), cert-manager issues the certificate into
+    # "<release>-postgresql-server-tls" instead.
+    secretName: ""
+    certManager:
+      issuerRef:
+        name: ""
+        kind: Issuer
+        group: cert-manager.io
+      dnsNames: []
+      duration: 720h
+      renewBefore: 168h
+      privateKey:
+        algorithm: RSA
+        # 2048-bit RSA is legacy (NIST SP 800-57: deprecated 2030, disallowed
+        # 2035). 3072-bit is ~128-bit security and the recommended floor for
+        # new certificates; ECDSA P-256 is avoided due to the 2027 browser
+        # de-trust wave for P-256 CA keys.
+        size: 3072
+        rotationPolicy: Always
+
+  # HBA allowlist: hostssl entries (scram-sha-256) rendered before the
+  # catch-all reject rules. Required when TLS is enabled; everything not
+  # listed here is rejected, with or without TLS.
+  hba:
+    # - database: acme
+    #   user: acme
+    #   source: 10.0.0.0/8
+    rules: []
+
+  # Sidecar that reloads renewed certificates and rotated database user
+  # passwords into the running server without restarting the pod.
+  reloader:
+    pollInterval: 30
+    resources: {}
 
 # Databases to create. This is an object with the database names as keys, and optional settings within the value. For example:
 #
