@@ -83,6 +83,7 @@ spec:
       app: cloud-profile-sync
   policyTypes:
   - Ingress
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor" }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
@@ -101,6 +102,8 @@ spec:
       app: cloud-profile-sync
   podMetricsEndpoints:
   - port: metrics
+{{- end }}
+{{- if .Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule" }}
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
@@ -141,6 +144,7 @@ spec:
         description: >-
           Controller {{ "{{ $labels.controller }}" }} in cloud-profile-sync panicked.
           Check pod logs: kubectl -n garden logs -l app=cloud-profile-sync
+{{- end }}
 ---
 apiVersion: v1
 kind: Secret
