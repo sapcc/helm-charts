@@ -104,3 +104,4 @@
 "token_config:get": "rule:context_is_editor"
 "token_config:post": "rule:context_is_editor"
 "token_config:patch": "rule:context_is_editor"
+"token_config:delete": "rule:context_is_editor"
