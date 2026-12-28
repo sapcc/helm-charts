@@ -100,3 +100,7 @@
 "secretstore_preferred:post": "rule:context_is_key_admin_and_project_member"
 "secretstore_preferred:delete": "rule:context_is_key_admin_and_project_member"
 "secretstore:get": "rule:context_is_viewer_and_project_member"
+
+"token_config:get": "rule:context_is_editor"
+"token_config:post": "rule:context_is_editor"
+"token_config:patch": "rule:context_is_editor"
