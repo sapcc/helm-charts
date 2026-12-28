@@ -730,7 +730,68 @@ spec:
                             pattern: ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?([+_][0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$
                             type: string
                           type: array
+                        classification:
+                          description: Classification tunes how source versions are
+                            staged and classified.
+                          properties:
+                            stabilizationPeriod:
+                              description: |-
+                                StabilizationPeriod is the minimum time a version must have existed in the
+                                source registry before it enters the CloudProfile. Age is measured from the
+                                version's publish time (registry push timestamp). Versions that are younger
+                                are withheld; versions already referenced by a Shoot are never withheld.
+                                A version without a known publish time is withheld while this is set.
+                                Unset or zero disables the delay.
+                              type: string
+                              x-kubernetes-validations:
+                              - message: stabilizationPeriod must not be negative
+                                rule: duration(self) >= duration('0s')
+                          type: object
                       type: object
+                    enrichment:
+                      description: |-
+                        Enrichment lists where additional data about each image, such as its
+                        publish time, comes from. The entries are asked in order and the first one
+                        that knows an image decides. An OCI source needs at least one entry; a
+                        Glance source dates its images itself.
+                      items:
+                        description: |-
+                          EnrichmentConfig is one provider of additional data about the images of a
+                          machine image update, such as the publish time. It is named by the block that
+                          is set.
+                        properties:
+                          keppel:
+                            description: Keppel reads push times from the Keppel API.
+                            properties:
+                              apiHost:
+                                description: |-
+                                  APIHost is the hostname[:port] serving the Keppel API. Name a regional host
+                                  that holds the full copy: replicas report later push times and a global
+                                  host may not serve the API.
+                                minLength: 1
+                                pattern: ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?(:[0-9]{1,5})?$
+                                type: string
+                              insecure:
+                                description: Insecure speaks plain HTTP to the Keppel
+                                  API.
+                                type: boolean
+                              repository:
+                                description: |-
+                                  Repository is the repository whose push times are read, as
+                                  <account>/<repository-path>.
+                                minLength: 1
+                                pattern: ^[^/]+/.+$
+                                type: string
+                            required:
+                            - apiHost
+                            - repository
+                            type: object
+                        type: object
+                        x-kubernetes-validations:
+                        - message: 'an enrichment needs a provider: keppel'
+                          rule: has(self.keppel)
+                      maxItems: 8
+                      type: array
                     imageName:
                       description: ImageName is the name of the image to maintain
                         automatically
@@ -928,6 +989,11 @@ spec:
                   - provider
                   - source
                   type: object
+                  x-kubernetes-validations:
+                  - message: 'an OCI source needs at least one enrichment: it supplies
+                      the publish time of the images'
+                    rule: '!has(self.source.oci) || (has(self.enrichment) && size(self.enrichment)
+                      > 0)'
                 type: array
               machineImagesPaused:
                 description: |-
