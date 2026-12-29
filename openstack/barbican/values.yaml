@@ -507,7 +507,11 @@ tls:
   issuerName: digicert-issuer
   issuerKind: ClusterIssuer
   issuerGroup: certmanager.cloud.sap
-  keyAlgorithm: ECDSAP256
+  # BSI TR-02102-2 prefers brainpoolP256r1 over secp256r1 (NIST P-256).
+  # ECDSABRAINPOOL256 requires tls-lifecycle-manager >= <release with brainpool support>
+  # and confirmed DigiCert issuer acceptance of brainpool CSRs before activating.
+  # Until both blockers are resolved, keep ECDSAP256.
+  keyAlgorithm: ECDSABRAINPOOL256
   # Cron schedule for the weekly certificate rotation CronJob. Defaults are
   # staggered across services (keystone runs an hour after barbican) so their
   # rotations do not run at the same time and hit issuer rate limits.
