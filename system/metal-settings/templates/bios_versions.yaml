@@ -112,6 +112,9 @@ spec:
   biosVersionTemplate:
     serverMaintenancePolicy: {{ $.Values.crdVersionControl.features.biosVersions.serverMaintenancePolicy }}
     version: {{ $version | quote }}
+{{- with $.Values.crdVersionControl.features.biosVersions.updatePolicy }}
+    updatePolicy: {{ . | quote }}
+{{- end }}
     image:
       URI: {{ if $imageURI }}{{ $imageURI | quote }}{{ else }}{{ printf "%s://%s%s" $.Values.firmwareRepo.scheme $firmwareHost $imagePath | quote }}{{ end }}
       transferProtocol: {{ upper $.Values.firmwareRepo.scheme | quote }}

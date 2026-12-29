@@ -557,12 +557,14 @@ crdVersionControl:
     biosVersions:
       enabled: true
       serverMaintenancePolicy: OwnerApproval   # -> biosVersionTemplate.serverMaintenancePolicy
+      # updatePolicy: Force            # -> biosVersionTemplate.updatePolicy. Optional, rendered only when set. Only "Force" is supported
       retryPolicy:
         maxAttempts: 5
 
     bmcVersions:
       enabled: true
       serverMaintenancePolicy: OwnerApproval   # -> bmcVersionTemplate.serverMaintenancePolicy
+      # updatePolicy: Force            # -> bmcVersionTemplate.updatePolicy. Optional, rendered only when set. Only "Force" is supported
       retryPolicy:
         maxAttempts: 5
 

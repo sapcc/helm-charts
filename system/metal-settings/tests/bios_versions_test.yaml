@@ -118,6 +118,25 @@ tests:
           path: spec.biosVersionTemplate.serverMaintenancePolicy
           value: OwnerApproval
 
+  - it: should not render updatePolicy by default
+    documentSelector:
+      path: metadata.name
+      value: dell-poweredge-r7615
+    asserts:
+      - notExists:
+          path: spec.biosVersionTemplate.updatePolicy
+
+  - it: should render updatePolicy when crdVersionControl.features.biosVersions.updatePolicy is set
+    set:
+      crdVersionControl.features.biosVersions.updatePolicy: Force
+    documentSelector:
+      path: metadata.name
+      value: dell-poweredge-r7615
+    asserts:
+      - equal:
+          path: spec.biosVersionTemplate.updatePolicy
+          value: Force
+
   #############################################################################
   # ENABLED TESTS
   #############################################################################
