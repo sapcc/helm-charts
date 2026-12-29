@@ -112,6 +112,9 @@ spec:
   bmcVersionTemplate:
     serverMaintenancePolicy: {{ $.Values.crdVersionControl.features.bmcVersions.serverMaintenancePolicy }}
     version: {{ $version | quote }}
+{{- with $.Values.crdVersionControl.features.bmcVersions.updatePolicy }}
+    updatePolicy: {{ . | quote }}
+{{- end }}
     image:
       URI: {{ if $imageURI }}{{ $imageURI | quote }}{{ else }}{{ printf "%s://%s%s" $.Values.firmwareRepo.scheme $firmwareHost $imagePath | quote }}{{ end }}
       transferProtocol: {{ upper $.Values.firmwareRepo.scheme | quote }}

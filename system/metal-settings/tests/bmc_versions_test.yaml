@@ -119,6 +119,25 @@ tests:
           path: spec.bmcVersionTemplate.serverMaintenancePolicy
           value: OwnerApproval
 
+  - it: should not render updatePolicy by default
+    documentSelector:
+      path: metadata.name
+      value: dell-poweredge-r7615
+    asserts:
+      - notExists:
+          path: spec.bmcVersionTemplate.updatePolicy
+
+  - it: should render updatePolicy when crdVersionControl.features.bmcVersions.updatePolicy is set
+    set:
+      crdVersionControl.features.bmcVersions.updatePolicy: Force
+    documentSelector:
+      path: metadata.name
+      value: dell-poweredge-r7615
+    asserts:
+      - equal:
+          path: spec.bmcVersionTemplate.updatePolicy
+          value: Force
+
   #############################################################################
   # ENABLED TESTS
   #############################################################################
