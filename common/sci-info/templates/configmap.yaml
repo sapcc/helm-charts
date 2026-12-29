@@ -1,0 +1,34 @@
+{{- if .Values.labels }}
+kind: ConfigMap
+apiVersion: v1
+
+metadata:
+  name: sci-info-of-{{ .Release.Name }}
+  labels:
+    # Lets policy check the chart version in use.
+    sci-info-version: {{ quote .Chart.Version }}
+
+data:
+  labels: {{ .Values.labels | toJson | quote }}
+  annotations: {{ .Values.annotations | toJson | quote }}
+
+---
+
+kind: ConfigMap
+apiVersion: v1
+
+metadata:
+  # Render early so the mutating webhook can read it as the release's objects are written.
+  name: early-sci-info-of-{{ .Release.Name }}
+  labels:
+    # Lets policy check the chart version in use.
+    sci-info-version: {{ quote .Chart.Version }}
+  annotations:
+    "helm.sh/hook": pre-install,pre-upgrade
+    "helm.sh/hook-weight": "-100"
+    "helm.sh/hook-delete-policy": before-hook-creation
+
+data:
+  labels: {{ .Values.labels | toJson | quote }}
+  annotations: {{ .Values.annotations | toJson | quote }}
+{{- end }}
