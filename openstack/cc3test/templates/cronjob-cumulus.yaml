@@ -1,0 +1,96 @@
+{{- if .Values.cumulus.pipelineId }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cc3test-cumulus
+  namespace: {{ .Values.cc3test.namespace }}
+spec:
+  schedule: {{ .Values.schedules.cc3test_cumulus | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 86400
+      template:
+        {{- if and $.Values.global.linkerd_enabled $.Values.global.linkerd_requested }}
+        metadata:
+          annotations:
+            linkerd.io/inject: enabled
+            config.linkerd.io/skip-inbound-ports: "22,443,9125"
+            config.linkerd.io/skip-outbound-ports: "22,443,9125"
+            config.linkerd.io/proxy-admin-shutdown: enabled
+        {{- end }}
+        spec:
+          volumes:
+            - name: cc3test-config
+              configMap:
+                name: cc3test-config
+            - name: cc3test-secrets
+              secret:
+                secretName: cc3test-secrets
+          containers:
+          - name: cc3test-cumulus
+            image: {{ required ".Values.global.registry variable missing" .Values.global.registry }}/{{ required ".Values.cc3test.image.name variable missing" .Values.cc3test.image.name }}:{{ required ".Values.cc3test.image.tag variable missing" .Values.cc3test.image.tag }}
+            command: ["/linkerd-await"]
+            args:
+              - "--shutdown"
+              - "--"
+              - "/bin/sh"
+              - "-c"
+              - |
+                DATE=$(date +%Y-%m-%d)
+                TIME=$(date -u +%H:%M:%S)
+                XML_DIR="reports/cumulus/${DATE}"
+                XML_FILE="${XML_DIR}/Test Report ${TIME}UTC.xml"
+                mkdir -p "${XML_DIR}"
+
+                pytest \
+                  --junitxml="${XML_FILE}" \
+                  --disable-pytest-warnings \
+                  --no-header \
+                  --color=yes \
+                  --variables config/config.yaml \
+                  --variables secrets/secrets.yaml \
+                  -r ap \
+                  --ignore=tests/compute_kvm \
+                  --ignore=tests/baremetal \
+                  --ignore=tests/logical_network_separation \
+                  --ignore=tests/validation \
+                  tests/ || true
+
+                # 1) Archive in Swift first (10-year copy), so it exists even if Cumulus fails.
+                python3 cumulus/swift_upload.py \
+                  --file "${XML_FILE}" \
+                  --variables config/config.yaml \
+                  --variables secrets/secrets.yaml
+                SWIFT_RC=$?
+
+                # 2) Upload to Cumulus.
+                # TODO: placeholder, this command does not exist. Replace with the real
+                # sapCumulusUpload call once #cc_cumulus has confirmed binary, credential and parameters.
+                cumulus-upload \
+                  --configFile=/cc3test/cumulus/cumulus-configuration.json \
+                  --junitResults="${XML_FILE}" \
+                  --requirementMapping=/cc3test/cumulus/requirement.mapping \
+                  --pipelineId={{ .Values.cumulus.pipelineId }}
+                CUMULUS_RC=$?
+
+                # The job fails if either upload failed, so neither failure is hidden by the other.
+                echo "swift upload rc=${SWIFT_RC}, cumulus upload rc=${CUMULUS_RC}"
+                [ "${SWIFT_RC}" -eq 0 ] && [ "${CUMULUS_RC}" -eq 0 ]
+            {{- if not (and $.Values.global.linkerd_enabled $.Values.global.linkerd_requested) }}
+            env:
+              - name: LINKERD_AWAIT_DISABLED
+                value: "Linkerd was not enabled or not requested"
+            {{- end }}
+            volumeMounts:
+              - name: cc3test-config
+                mountPath: /cc3test/config
+                readOnly: true
+              - name: cc3test-secrets
+                mountPath: /cc3test/secrets
+                readOnly: true
+          restartPolicy: Never
+{{- end }}
