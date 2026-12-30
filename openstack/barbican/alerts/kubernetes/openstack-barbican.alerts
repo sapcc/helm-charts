@@ -36,9 +36,9 @@ groups:
 
   - alert: OpenstackBarbicanTLSRotationStale
     expr: >
-      time() - kube_cronjob_created{cronjob="barbican-tls-rotation"} >= 8*24*60*60
+      time() - kube_cronjob_created{cronjob="barbican-tls-rotation"} >= 2*24*60*60
       and on(cronjob) (time() - kube_cronjob_status_last_successful_time{cronjob="barbican-tls-rotation"}
-        or on(cronjob) kube_cronjob_status_last_schedule_time{cronjob="barbican-tls-rotation"}) >= 8*24*60*60
+        or on(cronjob) kube_cronjob_status_last_schedule_time{cronjob="barbican-tls-rotation"}) >= 2*24*60*60
     for: 1h
     labels:
       no_alert_on_absence: "true"
@@ -50,7 +50,7 @@ groups:
       support_group: identity
       playbook: 'docs/support/playbook/barbican/alerts/tls-certificate-expiry/#openstackbarbicantlsrotationstale'
     annotations:
-      description: The Barbican TLS certificate rotation CronJob has not completed successfully in over 8 days. If not resolved, the certificate will expire and external HTTPS access will break. Check the CronJob and its Jobs.
+      description: The Barbican TLS certificate rotation CronJob has not completed successfully in over 2 days. If not resolved, the certificate will expire and external HTTPS access will break. Check the CronJob and its Jobs.
       summary: Barbican TLS certificate rotation is stale
 
   - alert: OpenstackBarbicanTLSRotationFailed
