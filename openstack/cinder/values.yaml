@@ -136,6 +136,22 @@ sap_allow_independent_clone: True
 
 backup_swift_use_rgw: false
 
+# Run cinder-backup inside the cinder-volume pods instead of the standalone
+# cinder-volume-backup deployments: only the volume pods can reach every
+# storage backend. This is the only switch for it. It writes
+# backup_use_same_host = true into cinder.conf, adds the sidecar to the vcenter
+# volume pod template and passes backupsidecreenabled on the CinderNetappConfig
+# for the kvm volume pods. Off by default: with backup_use_same_host on, a
+# backup must run on the host that owns the volume, so turn it on per region
+# only after the kvm-cinder-netapp-operator release carrying the sidecar is
+# rolled out.
+backup_sidecar:
+  enabled: false
+  # Explicitly listed config file beats config-dir, where secrets.conf sets
+  # max_pool_size = 50 and max_overflow = -1.
+  max_pool_size: 2
+  max_overflow: 2
+
 rpc_ping_enabled: true
 
 nanny:

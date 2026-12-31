@@ -1,0 +1,18 @@
+{{- if .Values.backup_sidecar.enabled }}
+# MySQL connection pool for the cinder-backup sidecars. It has to be its own file
+# and the last --config-file: cinder reads the config-dir after the other files,
+# so the shared secrets.conf (max_pool_size = 50) would win inside cinder.conf.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-backup-pool-tuning
+  labels:
+    system: openstack
+    type: configuration
+    component: cinder
+data:
+  backup-tuning.conf: |
+    [database]
+    max_pool_size = {{ .Values.backup_sidecar.max_pool_size }}
+    max_overflow = {{ .Values.backup_sidecar.max_overflow }}
+{{- end }}
